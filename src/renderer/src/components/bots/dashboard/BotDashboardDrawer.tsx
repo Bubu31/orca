@@ -11,6 +11,8 @@ import type { BotBoardCard } from '../../../../../shared/bots/bot-board-snapshot
 import { BotDashboardBoard } from './BotDashboardBoard'
 import { BotDashboardPopoutPublisher } from './BotDashboardPopoutPublisher'
 import { BotDashboardSettingsMenu } from './BotDashboardSettingsMenu'
+import { canOpenAgentDashboardPopout } from '@/components/dashboard/settings/agent-dashboard-open-mode'
+import { showWorkspaceListThen } from '@/components/app-rail/app-rail-navigation'
 import { useBotBoardSnapshot } from './bot-board-card-sources'
 import { useBotDashboardFacts } from './use-bot-dashboard-facts'
 
@@ -55,10 +57,13 @@ function BotDashboardDrawerBody({
         onClose={onClose}
         onMenuOpenChange={onMenuOpenChange}
         headerActions={
-          <BotDashboardSettingsMenu
-            onSwitchToPopout={switchToPopout}
-            onOpenChange={onMenuOpenChange}
-          />
+          // Its one choice is the pop-out, which a paired web client cannot open.
+          canOpenAgentDashboardPopout() ? (
+            <BotDashboardSettingsMenu
+              onModeChanged={(mode) => mode === 'popout' && switchToPopout()}
+              onOpenChange={onMenuOpenChange}
+            />
+          ) : null
         }
       />
     </>
@@ -66,6 +71,8 @@ function BotDashboardDrawerBody({
 }
 
 type BotDashboardSidebarHostProps = {
+  /** The Bots section shows (not Activity): only then can the sheet open. */
+  boardShown: boolean
   sidebarOpen: boolean
   workspaceBoardOpen: boolean
   closeWorkspaceBoard: () => void
@@ -75,6 +82,7 @@ type BotDashboardSidebarHostProps = {
 
 /** The Bots board as a companion to the sidebar; it yields to the Workspace board as the Agents one does. */
 export default function BotDashboardSidebarHost({
+  boardShown,
   sidebarOpen,
   workspaceBoardOpen,
   closeWorkspaceBoard,
@@ -84,13 +92,19 @@ export default function BotDashboardSidebarHost({
   const t = useTranslate()
   const open = useAppStore((s) => s.botDashboardDrawerOpen)
   const setOpen = useAppStore((s) => s.setBotDashboardDrawerOpen)
-  // Turning bots off or showing Activity unmounts this host: the board goes with it.
-  useEffect(() => () => setOpen(false), [setOpen])
+  // Turning bots off unmounts this host: the sheet and the pop-out go with it.
+  useEffect(
+    () => () => {
+      setOpen(false)
+      void window.api.dashboard.closeBotPopout?.()
+    },
+    [setOpen]
+  )
   useEffect(() => {
-    if (!sidebarOpen && open) {
+    if ((!sidebarOpen || !boardShown) && open) {
       setOpen(false)
     }
-  }, [open, setOpen, sidebarOpen])
+  }, [boardShown, open, setOpen, sidebarOpen])
   useEffect(() => {
     if (open) {
       boardSession += 1
@@ -102,12 +116,14 @@ export default function BotDashboardSidebarHost({
       setOpen(false)
     }
   }, [setOpen, workspaceBoardOpen])
+  // The pop-out keeps its board while Activity shows in the sidebar.
   const popoutOpen = useBotDashboardPopoutOpen()
   useOpenBotsFromPopout()
+  useOpenSheetFromPopout()
   return (
     <>
       {popoutOpen ? <BotDashboardPopoutPublisher /> : null}
-      {sidebarOpen ? (
+      {sidebarOpen && boardShown ? (
         <DashboardCompanionSheet
           open={open}
           setOpen={setOpen}
@@ -138,6 +154,22 @@ function useBotDashboardPopoutOpen(): boolean {
     }
   }, [])
   return open
+}
+
+/** Return to main window: the pop-out closed and docked the board, so the sheet opens here. */
+function useOpenSheetFromPopout(): void {
+  useEffect(
+    () =>
+      window.api.dashboard.onOpenBotDashboard?.(() => {
+        const { setSidebarOpen, setBotDashboardDrawerOpen } = useAppStore.getState()
+        // A rail page has no list to dock the sheet beside: go to Workspaces with the list showing.
+        if (!showWorkspaceListThen(useAppStore, () => setBotDashboardDrawerOpen(true))) {
+          setSidebarOpen(true)
+          setBotDashboardDrawerOpen(true)
+        }
+      }),
+    []
+  )
 }
 
 /** A card clicked in the pop-out opens its bot here, as a click on its sidebar row does. */
