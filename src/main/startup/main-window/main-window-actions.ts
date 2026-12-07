@@ -114,7 +114,11 @@ export function openSettingsFromSystemMenu(): void {
 export function quitFromUserCommand(): void {
   if (state.isServeMode) {
     // Offscreen automation windows belong to the runtime and must survive desktop-window close.
-    for (const window of [state.mainWindow, getDashboardPopoutWindow()]) {
+    for (const window of [
+      state.mainWindow,
+      getDashboardPopoutWindow('agents'),
+      getDashboardPopoutWindow('bots')
+    ]) {
       if (window && !window.isDestroyed()) {
         if (window === state.mainWindow) {
           markUserQuitWindowClose(window)
@@ -296,7 +300,9 @@ function resolveMenuTargetRenderer(targetWindow?: BrowserWindow | null): WebCont
   const invokingWindow = targetWindow && !targetWindow.isDestroyed() ? targetWindow : undefined
   const isCompanion =
     invokingWindow &&
-    (invokingWindow === getDashboardPopoutWindow() || invokingWindow === getWorkspaceSpaceWindow())
+    (invokingWindow === getDashboardPopoutWindow('agents') ||
+      invokingWindow === getDashboardPopoutWindow('bots') ||
+      invokingWindow === getWorkspaceSpaceWindow())
   if (invokingWindow && !isCompanion && !isNativeBrowserPopupWindow(invokingWindow)) {
     return invokingWindow.webContents
   }
