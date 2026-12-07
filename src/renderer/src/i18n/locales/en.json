@@ -33471,7 +33471,9 @@
       "group": "Group"
     },
     "settingsLabel": "Bots board settings",
-    "modeAriaLabel": "Bots board open mode"
+    "modeAriaLabel": "Bots board open mode",
+    "reattach": "Return to main window",
+    "reattachTooltip": "Show the board beside the sidebar again"
   },
   "plugins": {
     "blockedByTeam": "Blocked by your team.",
