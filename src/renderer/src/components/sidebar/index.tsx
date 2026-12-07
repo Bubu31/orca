@@ -43,6 +43,7 @@ import { SidebarContentViewport } from './SidebarContentViewport'
 import { SidebarSectionDragArea } from './SidebarSectionDragOverlay'
 import { useSidebarSectionLayout } from './use-sidebar-section-layout'
 import { useWorktreeRefreshOnRepoCountChange } from './use-worktree-refresh-on-repo-count-change'
+import { selectBotsEnabled } from '@/lib/bots-enabled'
 import { selectActivityInboxEnabled } from '@/lib/activity-center-enabled'
 import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
 import {
@@ -139,6 +140,7 @@ function Sidebar({
     popoutWindow: setScoped,
     showingAgents
   })
+  const botsEnabled = useAppStoreFields(['settings', 'orcaProfileAuthStatus'], selectBotsEnabled)
   const drawerCoversSeam =
     workspaceBoardRenderedOpen ||
     (showAgentDashboard && agentDashboardDrawerOpen) ||
@@ -399,9 +401,10 @@ function Sidebar({
           statusBarVisible={statusBarVisible}
         />
       ) : null}
-      {sections.bots.shown ? (
+      {botsEnabled ? (
         <React.Suspense fallback={null}>
           <BotDashboardSidebarHost
+            boardShown={sections.bots.shown}
             sidebarOpen={sidebarOpen}
             workspaceBoardOpen={workspaceBoardOpen}
             closeWorkspaceBoard={closeWorkspaceBoard}
