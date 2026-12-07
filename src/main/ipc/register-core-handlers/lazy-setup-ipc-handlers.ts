@@ -79,6 +79,7 @@ export function registerLazyCliHandlers(): void {
 
 export const BOT_DASHBOARD_POPOUT_IPC_CHANNELS = [
   'botDashboardPopout:open',
+  'botDashboardPopout:close',
   'botDashboard:publishSnapshot',
   'botDashboard:requestSnapshot',
   'botDashboard:getPopoutOpen',
