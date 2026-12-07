@@ -29056,6 +29056,7 @@
     "dialog": {
       "spaceTitle": "Orca Space Beta",
       "dashboardTitle": "Orca Agent Dashboard",
+      "botDashboardTitle": "Orca Bots board",
       "importCookies": "Import Cookies",
       "cookieFiles": "Cookie Files",
       "allFiles": "All Files",
@@ -33468,7 +33469,9 @@
       "thisComputer": "This computer",
       "computer": "Computer",
       "group": "Group"
-    }
+    },
+    "settingsLabel": "Bots board settings",
+    "modeAriaLabel": "Bots board open mode"
   },
   "plugins": {
     "blockedByTeam": "Blocked by your team.",
