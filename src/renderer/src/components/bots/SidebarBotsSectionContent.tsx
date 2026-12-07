@@ -151,9 +151,13 @@ export function SidebarBotsSectionContent({
     poppedOutEntryKeys,
     { ignoreFilters: tabScoped }
   )
-  const nested = useBotSidebarNesting(arranged, botWorkspaceId, sortSignals, {
-    ignorePlacements: tabScoped
-  })
+  const nested = useBotSidebarNesting(
+    arranged,
+    botWorkspaceId,
+    sortSignals,
+    homeWorkersByHostIdentity,
+    { ignorePlacements: tabScoped }
+  )
   const entries = nested.entries
   const selectionForEntry = useBotSidebarSelection({
     entries,
@@ -301,7 +305,8 @@ export function SidebarBotsSectionContent({
         search={search}
         fillHeight={windowScoped}
         panel={{
-          entries,
+          // Bots hidden or folded under a main bot stay findable.
+          entries: arranged,
           allEntries: savedEntries,
           bots,
           onRenameEntry: handleRenameEntry,
