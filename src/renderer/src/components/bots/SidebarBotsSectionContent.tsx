@@ -23,6 +23,8 @@ import {
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
 import { BotSidebarDragFrame, type BotSidebarEntryDrag } from './BotSidebarDragFrame'
 import { BotGroupRow } from './BotGroupRow'
+import { BotSidebarPlacedEntry } from './BotSidebarPlacedEntry'
+import { useBotSidebarNesting } from './use-bot-sidebar-nesting'
 import { SharedBotRequestRows } from './sharing/SharedBotRequestRows'
 import { useSharedBotRequests } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { useBotGroupDelete } from './use-bot-group-delete'
@@ -141,7 +143,7 @@ export function SidebarBotsSectionContent({
       asleepIds.add(key)
     }
   }
-  const entries = useBotSidebarArrangement(
+  const arranged = useBotSidebarArrangement(
     savedEntries,
     homeWorkers,
     asleepIds,
@@ -149,6 +151,10 @@ export function SidebarBotsSectionContent({
     poppedOutEntryKeys,
     { ignoreFilters: tabScoped }
   )
+  const nested = useBotSidebarNesting(arranged, botWorkspaceId, sortSignals, {
+    ignorePlacements: tabScoped
+  })
+  const entries = nested.entries
   const selectionForEntry = useBotSidebarSelection({
     entries,
     activeWorkspaceId: botWorkspaceId,
@@ -191,7 +197,8 @@ export function SidebarBotsSectionContent({
   const factById = new Map(savedFacts.map((fact) => [botSidebarEntryKey(fact.bot), fact]))
   const facts = entries.flatMap((entry) => factById.get(entry.id) ?? [])
   // Bots reorder through the project-group header drag: one root bucket, each bot's order saved on its host.
-  const drag = useBotSidebarReorder(entries, listRef, draggable)
+  const { topLevelIndex, botIdsByBucket } = nested
+  const drag = useBotSidebarReorder(entries, listRef, draggable, botIdsByBucket)
 
   const listShown = !collapsed && entries.length > 0
   const onlyBot = windowScoped && savedEntries.length === 1 && unresolvedClaims.length === 0
@@ -333,10 +340,11 @@ export function SidebarBotsSectionContent({
                     draggingId={drag.state.draggingGroupId}
                     revealId={revealId}
                     previewId={keyboardPreview?.botEntryKey}
-                    renderEntry={(entry, index, fallback, previewRef) => {
+                    renderEntry={(entry, _index, fallback, previewRef) => {
+                      const index = topLevelIndex.get(entry.id)
                       const rowRef = focusRequest?.refFor(entry.id) ?? previewRef
                       const entryDrag: BotSidebarEntryDrag | undefined =
-                        draggable || (windowDrag && entry.kind === 'bot')
+                        (draggable || (windowDrag && entry.kind === 'bot')) && index !== undefined
                           ? {
                               index,
                               dragging: drag.state.draggingGroupId === entry.id,
@@ -381,14 +389,23 @@ export function SidebarBotsSectionContent({
                         ...rename,
                         selection: selectionForEntry(entry)
                       }
+                      const placed = (row: React.ReactNode): React.ReactNode => (
+                        <BotSidebarPlacedEntry
+                          id={entry.id}
+                          nested={nested.parentOf.has(entry.id)}
+                          helpers={nested.helpers.get(entry.id)?.length ?? 0}
+                        >
+                          {row}
+                        </BotSidebarPlacedEntry>
+                      )
                       if (EagerEntry) {
-                        return <EagerEntry {...props} />
+                        return placed(<EagerEntry {...props} />)
                       }
                       if (!recoveryEnabled && !BotEntry.isLoaded()) {
-                        return fallback
+                        return placed(fallback)
                       }
                       const loading = { fallback, recoveryEnabled }
-                      return <BotEntry.WithFallback {...loading} {...props} />
+                      return placed(<BotEntry.WithFallback {...loading} {...props} />)
                     }}
                   />
                 ) : null}
