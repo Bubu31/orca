@@ -288,7 +288,8 @@ describe('multi-window per-window UI state isolation and restore', () => {
         hideSleepingBots: false,
         hideSharedBots: false,
         hidePoppedOutBots: false,
-        hideSleepingWorkers: false
+        hideSleepingWorkers: false,
+        showHiddenBots: false
       },
       nextValue: {
         sortBy: 'smart',
@@ -296,7 +297,8 @@ describe('multi-window per-window UI state isolation and restore', () => {
         hideSleepingBots: true,
         hideSharedBots: false,
         hidePoppedOutBots: false,
-        hideSleepingWorkers: true
+        hideSleepingWorkers: true,
+        showHiddenBots: false
       }
     },
     { key: 'botsVisibleHostIds', initialValue: null, nextValue: ['local'] }
@@ -362,7 +364,8 @@ describe('multi-window per-window UI state isolation and restore', () => {
         hideSleepingBots: false,
         hideSharedBots: false,
         hidePoppedOutBots: false,
-        hideSleepingWorkers: true
+        hideSleepingWorkers: true,
+        showHiddenBots: false
       }
     })
     const coordinator = new AppWindowListCoordinator({ saveDebounceMs: 10 })
@@ -392,7 +395,8 @@ describe('multi-window per-window UI state isolation and restore', () => {
       hideSleepingBots: false,
       hideSharedBots: false,
       hidePoppedOutBots: false,
-      hideSleepingWorkers: true
+      hideSleepingWorkers: true,
+      showHiddenBots: false
     })
 
     // A secondary window that writes before reading (ui:set fallback seed) also starts unfolded.
@@ -422,7 +426,8 @@ describe('multi-window per-window UI state isolation and restore', () => {
         hideSleepingBots: true,
         hideSharedBots: false,
         hidePoppedOutBots: false,
-        hideSleepingWorkers: false
+        hideSleepingWorkers: false,
+        showHiddenBots: false
       },
       botsVisibleHostIds: ['local']
     })
@@ -468,7 +473,8 @@ describe('multi-window per-window UI state isolation and restore', () => {
       hideSleepingBots: true,
       hideSharedBots: false,
       hidePoppedOutBots: false,
-      hideSleepingWorkers: false
+      hideSleepingWorkers: false,
+      showHiddenBots: false
     })
     expect(bPush.botsVisibleHostIds).toEqual(['local'])
 
