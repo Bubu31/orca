@@ -112,6 +112,10 @@ export function ResizeHandle({
         return
       }
       const handle = event.currentTarget
+      // Canceling pointerdown suppresses mousedown, so release keyboard focus here.
+      if (document.activeElement === handle) {
+        handle.blur()
+      }
       const container = handle.parentElement
       if (!container) {
         return
@@ -328,14 +332,6 @@ export function ResizeHandle({
       aria-valuenow={Math.round(ratio * 100)}
       aria-valuetext={`${Math.round(ratio * 100)}%`}
       onPointerDown={onPointerDown}
-      // Why: a pointer press must not leave focus here; arrows should go back to the pane, not resize it.
-      onMouseDown={(event) => {
-        event.preventDefault()
-        // A handle focused from the keyboard lets go of focus too, so arrows stop resizing it.
-        if (document.activeElement === event.currentTarget) {
-          event.currentTarget.blur()
-        }
-      }}
       onKeyDown={onKeyDown}
     >
       {grabSegments?.map((style, index) => (
