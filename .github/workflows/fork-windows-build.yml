@@ -1,0 +1,104 @@
+name: Fork Windows Build (unsigned)
+
+# Fork-only: packages an unsigned Windows installer from this branch and attaches it to a fork release.
+# Lives only on ci/win-build-* branches so it never reaches an upstream PR.
+
+on:
+  push:
+    branches:
+      - 'ci/win-build-**'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to package, without the leading v
+        required: true
+        type: string
+      tag:
+        description: Fork release tag to create
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-win:
+    if: github.repository != 'stablyai/orca'
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+      ORCA_LOCAL_BUILD_VERSION: ${{ inputs.version || '1.4.296-perso.2' }}
+      RELEASE_TAG: ${{ inputs.tag || 'perso-win-2' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 15
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Build app
+        shell: bash
+        run: pnpm build:release
+
+      - name: Package Windows installer (unsigned, no publish)
+        shell: pwsh
+        run: |
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        env:
+          ORCA_BUILD_COMMIT: ${{ github.sha }}
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: orca-windows-setup-${{ env.RELEASE_TAG }}
+          path: dist/orca-windows-setup.exe
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Publish fork release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release delete "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$RELEASE_TAG" dist/orca-windows-setup.exe \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Orca $ORCA_LOCAL_BUILD_VERSION (unsigned fork build: personal integration)" \
+            --notes "Unsigned Windows build of mathieu/integration: upstream main + feat/bot-groups-hide (PR 59565) + feat/bot-dashboard with the pop-out window ($GITHUB_SHA). Not an official Orca release."
