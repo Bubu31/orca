@@ -188,7 +188,9 @@ export function generatedBotHomeFiles(bot: Bot): BotHomeFile[] {
           // the two is still at least every revision a write acknowledged.
           ...(bot.avatarRevision ? { avatarRevision: bot.avatarRevision } : {}),
           members: bot.members,
-          ...(bot.skillProjects?.length ? { skillProjects: bot.skillProjects } : {})
+          ...(bot.skillProjects?.length ? { skillProjects: bot.skillProjects } : {}),
+          // The id of the bot it reports to on this host; `orca bot list` names it.
+          ...(bot.reportsTo ? { reportsTo: bot.reportsTo } : {})
         },
         null,
         2

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,7 +6,7 @@ import { closeTestStores, createStore, testState } from '../persistence/persiste
 import type { Store } from '../persistence/loading-store/store'
 import { RuntimeProjectGroupController } from '../runtime/repositories/runtime-project-group-controller'
 import { BotController } from './bot-controller'
-import { botsRootFolder, localBotHomeFilesystem } from './bot-home'
+import { botHomeFolder, botsRootFolder, localBotHomeFilesystem } from './bot-home'
 
 const osHome = vi.hoisted(() => ({ dir: '' }))
 vi.mock('node:os', async (importOriginal) => ({
@@ -60,6 +60,11 @@ describe('BotController reportsTo', () => {
   })
 
   const reportsTo = (id: string) => store.getBots().find((bot) => bot.id === id)?.reportsTo
+  /** What the bot's agent reads in its home's bot.json. */
+  const homeReportsTo = (id: string): unknown => {
+    const bot = store.getBots().find((entry) => entry.id === id)!
+    return JSON.parse(readFileSync(join(botHomeFolder(bot), 'bot.json'), 'utf8')).reportsTo
+  }
 
   it('keeps every team one level deep, refuses cycles and unknown ids, and moves helpers up on delete', async () => {
     const lead = await bots.create({ name: 'Lead' })
@@ -89,11 +94,14 @@ describe('BotController reportsTo', () => {
       other.id,
       other.id
     ])
+    // Moved helpers' homes say so too, for their agents.
+    expect([homeReportsTo(lead.id), homeReportsTo(helper.id)]).toEqual([other.id, other.id])
 
     await bots.update(sub.id, { reportsTo: null })
     expect(reportsTo(sub.id)).toBeUndefined()
 
     await bots.delete({ botId: other.id, deleteFolder: false })
     expect([reportsTo(lead.id), reportsTo(helper.id)]).toEqual([undefined, undefined])
+    expect([homeReportsTo(lead.id), homeReportsTo(helper.id)]).toEqual([undefined, undefined])
   })
 })

@@ -220,7 +220,7 @@ export class BotController {
           : pictureChoice
             ? knownBotPicture(home)
             : home.bot
-      const filing = checkBotUpdate(store, botId, updates)
+      const filing = checkBotUpdate(store, this.deps, botId, updates)
       const updated: Bot = { ...applyBotUpdates(bot, filing.updates), updatedAt: Date.now() }
       // Any picture, color or outfit choice counts, even one that sets the same value again. Every other edit
       // keeps the highest revision seen, so rewriting bot.json from a record that lost it can't lower it.
@@ -235,7 +235,7 @@ export class BotController {
       if (next.name !== bot.name) {
         store.updateFolderWorkspace(bot.folderWorkspaceId, { name: next.name })
       }
-      filing.save(next)
+      await filing.save(next)
       this.shareNames.saved(bot, next)
       this.deps.notifyBotsWritten(next.name !== bot.name)
       if (next.agent !== bot.agent) {
@@ -346,7 +346,7 @@ export class BotController {
         // Before the record goes, so a failed removal can be retried.
         await this.deps.filesystem.removeTree(folderPath)
       }
-      removeBotReleasingReports(store, bot)
+      await removeBotReleasingReports(store, this.deps, bot)
       await persistBotStore(store)
       await this.deps.forgetBot?.(bot.id)
       this.deps.notifyBotsWritten(true)
