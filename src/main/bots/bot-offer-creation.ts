@@ -14,7 +14,7 @@ import {
 } from './bot-controller-store'
 import type { BotOrigin } from './bot-controller'
 import { botRemoteOfferCreation } from './bot-remote-offer-creation'
-import { botManagerOf } from '../../shared/bots/bot-reports-to'
+import { botManagerOf, BOT_REPORTS_TO_UNKNOWN } from '../../shared/bots/bot-reports-to'
 
 type FromOffer = NonNullable<BotCreateParams['fromOffer']>
 export type BotOfferCreateInput = BotCreateParams & { fromOffer: FromOffer }
@@ -31,6 +31,18 @@ export type BotOfferCreationDeps = {
   ) => Promise<Bot>
   notify: () => void
   deleteBot: (botId: string) => Promise<unknown>
+}
+
+/** The main bot a card's Filed under names: a helper named files under its own main bot, one level deep. */
+function fileUnder(bots: readonly Bot[], named: string | undefined): string | undefined {
+  if (!named) {
+    return undefined
+  }
+  const bot = bots.find((entry) => entry.id === named)
+  if (!bot) {
+    throw new Error(BOT_REPORTS_TO_UNKNOWN)
+  }
+  return (botManagerOf(bot, bots) ?? bot).id
 }
 
 export function botOfferCreation(deps: BotOfferCreationDeps) {
@@ -84,10 +96,12 @@ export function botOfferCreation(deps: BotOfferCreationDeps) {
           existing: true
         }
       }
-      // The owner's card answer; absent (an older card), the new bot is filed under its proposer's team.
-      const helper = input.fromOffer.helper !== false
-      const reportsTo = (botManagerOf(proposer, store.getBots()) ?? proposer).id
-      const bot = await deps.makeBot(store, input, { ...origin, ...(helper ? { reportsTo } : {}) })
+      // Filed only when the owner left Filed under ticked; an older card sends nothing and files nothing.
+      const reportsTo = fileUnder(store.getBots(), input.fromOffer.reportsTo)
+      const bot = await deps.makeBot(store, input, {
+        ...origin,
+        ...(reportsTo ? { reportsTo } : {})
+      })
       store.saveBot(bot)
       store.saveBot({
         ...proposer,

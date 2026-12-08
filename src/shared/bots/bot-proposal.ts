@@ -74,6 +74,8 @@ export const BotProposalSchema = lazyZodSchema(() =>
     agent: z.enum(BOT_AGENTS).optional(),
     /** false (`--no-helper`): the card starts with Filed under unticked. Absent, ticked. */
     helper: z.literal(false).optional().catch(undefined),
+    /** The bot it would be filed under (`--helper-of`); absent, its proposer. Only the owner's tick files it. */
+    helperOf: z.string().min(1).max(256).optional().catch(undefined),
     destination: BotOfferDestinationSchema.optional()
   })
 )

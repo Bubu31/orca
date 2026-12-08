@@ -226,6 +226,11 @@ export const BOT_CREATE_OFFER_METHOD = defineMethod({
         message: `Your owner already has a bot named ${proposal.name}; no card was shown. Pick another name.`
       }
     }
+    if (proposal.helperOf && !runtime.bots.list().some((entry) => entry.id === proposal.helperOf)) {
+      throw new InvalidArgumentError(
+        '--helper-of names no bot on this computer. No card was shown.'
+      )
+    }
     refuseBotGroupRoomCard(callerSessionId)
     const host = getStructuredAgentSessionHost()
     // Null for a session this host doesn't run.

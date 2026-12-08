@@ -22,7 +22,7 @@ import {
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import type { RuntimeClient } from '../runtime/client'
-import { callBots } from './bot'
+import { callBots, findBot } from './bot'
 import { WORKTREE_PS_SINCE_READ_LIMIT } from '../workspaces/worktree-ps-recent'
 import { readWorktreePsAcrossServers } from '../workspaces/worktree-ps-fleet'
 
@@ -122,6 +122,28 @@ function createOffer(
   })
 }
 
+/** Where the card proposes filing the new bot: your team unless --no-helper, or --helper-of's. */
+async function filing(
+  client: RuntimeClient,
+  flags: Parameters<CommandHandler>[0]['flags'],
+  on: string | undefined
+): Promise<{ helper?: false; helperOf?: string }> {
+  const helperOf = getOptionalStringFlag(flags, 'helper-of')
+  if (flags.get('no-helper') === true) {
+    if (helperOf !== undefined) {
+      throw new RuntimeClientError('invalid_argument', 'Use --helper-of or --no-helper, not both.')
+    }
+    return { helper: false }
+  }
+  if (helperOf === undefined) {
+    return {}
+  }
+  if (on !== undefined) {
+    throw new RuntimeClientError('invalid_argument', '--on cannot be combined with --helper-of.')
+  }
+  return { helperOf: (await findBot(client, helperOf)).id }
+}
+
 async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Promise<void> {
   const callerSessionId = readInjectedAgentSessionId()
   if (!callerSessionId) {
@@ -167,8 +189,7 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
     ...(template ? { templateId: template.id } : {}),
     ...(worktrees.length ? { worktrees } : {}),
     ...(agent ? { agent } : {}),
-    // Filed under your team unless you say otherwise; a bot on another computer is never filed.
-    ...(flags.get('no-helper') === true ? { helper: false as const } : {}),
+    ...(await filing(client, flags, on)),
     ...(on !== undefined ? { on } : {})
   })
   printResult(result, json, (value) => value.message)

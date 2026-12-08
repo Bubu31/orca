@@ -74,8 +74,8 @@ export const BotCreate = lazyZodSchema(() =>
       .object({
         botId: z.string().min(1),
         offerId: z.string().min(1),
-        /** Filed under its proposer's team (bots.reports-to.v1); false when the owner unticked it. Absent is true. */
-        helper: z.boolean().optional()
+        /** The bot the owner left ticked on the card's Filed under (bots.reports-to.v1); absent, not filed. */
+        reportsTo: z.string().min(1).max(256).optional()
       })
       .optional(),
     /** A built-in template the owner reviewed: the host applies its own catalog's package, keeping only the

@@ -105,22 +105,32 @@ describe('BotController reportsTo', () => {
     expect([homeReportsTo(lead.id), homeReportsTo(helper.id)]).toEqual([undefined, undefined])
   })
 
-  it('files a bot made from an offer under its proposer’s main bot, unless the owner unticked it', async () => {
+  it('files a bot made from an offer only under the main bot the owner left ticked', async () => {
     const lead = await bots.create({ name: 'Lead' })
     const helper = await bots.create({ name: 'Helper' })
     await bots.update(helper.id, { reportsTo: lead.id })
 
+    // The card names the proposer (a helper): the host files it under that helper's main bot.
     const filed = await bots.createFromOffer({
       name: 'Filed',
-      fromOffer: { botId: helper.id, offerId: 'offer-1' }
+      fromOffer: { botId: helper.id, offerId: 'offer-1', reportsTo: helper.id }
     })
     expect(filed.bot?.reportsTo).toBe(lead.id)
     expect(homeReportsTo(filed.bot!.id)).toBe(lead.id)
 
+    // Unticked, or an older card that never sends the choice: not filed.
     const free = await bots.createFromOffer({
       name: 'Free',
-      fromOffer: { botId: helper.id, offerId: 'offer-2', helper: false }
+      fromOffer: { botId: helper.id, offerId: 'offer-2' }
     })
     expect(free.bot?.reportsTo).toBeUndefined()
+    expect(homeReportsTo(free.bot!.id)).toBeUndefined()
+
+    await expect(
+      bots.createFromOffer({
+        name: 'Lost',
+        fromOffer: { botId: helper.id, offerId: 'offer-3', reportsTo: 'gone' }
+      })
+    ).rejects.toThrow('bot_reports_to_unknown')
   })
 })

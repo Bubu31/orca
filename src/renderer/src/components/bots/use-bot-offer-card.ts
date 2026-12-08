@@ -180,21 +180,25 @@ export function useBotOfferCard({
       })
       .finally(() => setCreating(false))
   }
-  // Made on its proposer's host, it joins the proposer's team unless the owner unticks it.
+  // The team the proposal names (its proposer's, or --helper-of's); filed only if the owner leaves it ticked.
   const [helper, setHelper] = useState(offer.proposal.helper !== false)
+  const hostBots = bots.filter((bot) => bot.hostId === proposer.hostId)
+  const named = offer.proposal.helperOf
+    ? hostBots.find((bot) => bot.id === offer.proposal.helperOf)
+    : proposer
   const fileUnder =
-    !teammate && !explicit && botHostHas(proposer.hostId, BOTS_REPORTS_TO_RUNTIME_CAPABILITY)
-      ? (botManagerOf(
-          proposer,
-          bots.filter((bot) => bot.hostId === proposer.hostId)
-        ) ?? proposer)
+    named &&
+    !teammate &&
+    !explicit &&
+    botHostHas(proposer.hostId, BOTS_REPORTS_TO_RUNTIME_CAPABILITY)
+      ? (botManagerOf(named, hostBots) ?? named)
       : null
   const submit = (target: BotOfferRoute | undefined, params: BotCreateParams) =>
     runCreate(async () => {
       if (!explicit && (!target || target.hostId === proposer.hostId)) {
         return createBot(proposer.hostId, {
           ...params,
-          fromOffer: fileUnder ? { ...fromOffer, helper } : fromOffer
+          fromOffer: fileUnder && helper ? { ...fromOffer, reportsTo: fileUnder.id } : fromOffer
         })
       }
       if (!source || !target || source.blocked || target.blocked) {
