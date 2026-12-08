@@ -187,6 +187,22 @@ export function formatBotRosterEntry(entry: BotRosterEntry): string {
   ].join('\n')
 }
 
+/** `bot list`'s entries for the bot asking: its team first (the bots that report to it, or its
+ *  fellow helpers and their main bot), then every other bot. No caller or no team: one section. */
+export function botRosterSections(bots: readonly BotRosterEntry[]): {
+  helpers: BotRosterEntry[]
+  others: BotRosterEntry[]
+} {
+  const self = bots.find((entry) => entry.self)
+  const rootId = self?.reportsTo?.id ?? self?.id
+  const team = (entry: BotRosterEntry) =>
+    !entry.self &&
+    !entry.server &&
+    rootId !== undefined &&
+    (entry.reportsTo?.id === rootId || entry.id === rootId)
+  return { helpers: bots.filter(team), others: bots.filter((entry) => !team(entry)) }
+}
+
 export const BOT_ROSTER_COMMANDS = [
   "Hand work to a bot (it takes over; its answer appears in its own Chat): orca orchestration send --to bot:<name> --type handoff --subject '<the task>' --body '<what bounds it; what a good result is>'",
   "Ask a bot for input (its answer comes back to you as mail and wakes you; you finish the job): orca orchestration send --to bot:<name> --type question --subject '<the question>'",

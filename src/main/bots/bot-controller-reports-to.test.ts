@@ -104,4 +104,23 @@ describe('BotController reportsTo', () => {
     expect([reportsTo(lead.id), reportsTo(helper.id)]).toEqual([undefined, undefined])
     expect([homeReportsTo(lead.id), homeReportsTo(helper.id)]).toEqual([undefined, undefined])
   })
+
+  it('files a bot made from an offer under its proposer’s main bot, unless the owner unticked it', async () => {
+    const lead = await bots.create({ name: 'Lead' })
+    const helper = await bots.create({ name: 'Helper' })
+    await bots.update(helper.id, { reportsTo: lead.id })
+
+    const filed = await bots.createFromOffer({
+      name: 'Filed',
+      fromOffer: { botId: helper.id, offerId: 'offer-1' }
+    })
+    expect(filed.bot?.reportsTo).toBe(lead.id)
+    expect(homeReportsTo(filed.bot!.id)).toBe(lead.id)
+
+    const free = await bots.createFromOffer({
+      name: 'Free',
+      fromOffer: { botId: helper.id, offerId: 'offer-2', helper: false }
+    })
+    expect(free.bot?.reportsTo).toBeUndefined()
+  })
 })

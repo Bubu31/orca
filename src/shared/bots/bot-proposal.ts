@@ -72,6 +72,8 @@ export const BotProposalSchema = lazyZodSchema(() =>
     worktrees: z.array(HandedWorkspaceSchema).max(HANDED_WORKSPACES_MAX).optional(),
     /** The agent a bot's card asks for (`--agent`); absent, the card makes it on its proposer's. */
     agent: z.enum(BOT_AGENTS).optional(),
+    /** false (`--no-helper`): the card starts with Filed under unticked. Absent, ticked. */
+    helper: z.literal(false).optional().catch(undefined),
     destination: BotOfferDestinationSchema.optional()
   })
 )

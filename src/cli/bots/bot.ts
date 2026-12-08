@@ -3,6 +3,7 @@ import {
   BOT_ROSTER_COMMANDS,
   type BotRosterClient,
   type BotRosterEntry,
+  botRosterSections,
   formatBotRosterEntry,
   formatPairedClient,
   formatUnreachableBotServer
@@ -15,6 +16,18 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import { callerChat } from '../automations/automation-caller-chat'
 import { formatBotChats, type BotChatsResult } from './bot-chats-format'
 import { orcaCloudNeedsSignIn } from '../../shared/bots/host-orca-sign-in'
+
+/** The asking bot's team under "Your helpers", then the rest; a flat list when it has none. */
+function rosterLines(bots: readonly BotRosterEntry[]): string[] {
+  const { helpers, others } = botRosterSections(bots)
+  if (helpers.length === 0) {
+    return bots.map(formatBotRosterEntry)
+  }
+  return [
+    `Your helpers (look here first):\n\n${helpers.map(formatBotRosterEntry).join('\n\n')}`,
+    `Other bots:\n\n${others.map(formatBotRosterEntry).join('\n\n')}`
+  ]
+}
 
 export function formatBot(bot: Bot): string {
   return `${bot.name} (${bot.agent}${bot.paused ? ', paused' : ''})  id: ${bot.id}`
@@ -165,13 +178,9 @@ export const BOT_HANDLERS: Record<string, CommandHandler> = {
             ...unreachable,
             ...clients
           ].join('\n\n')
-        : [
-            ...value.bots.map(formatBotRosterEntry),
-            ...unreachable,
-            ...clients,
-            '',
-            BOT_ROSTER_COMMANDS
-          ].join('\n\n')
+        : [...rosterLines(value.bots), ...unreachable, ...clients, '', BOT_ROSTER_COMMANDS].join(
+            '\n\n'
+          )
     })
   }
 }

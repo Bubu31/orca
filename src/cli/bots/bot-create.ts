@@ -167,6 +167,8 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
     ...(template ? { templateId: template.id } : {}),
     ...(worktrees.length ? { worktrees } : {}),
     ...(agent ? { agent } : {}),
+    // Filed under your team unless you say otherwise; a bot on another computer is never filed.
+    ...(flags.get('no-helper') === true ? { helper: false as const } : {}),
     ...(on !== undefined ? { on } : {})
   })
   printResult(result, json, (value) => value.message)

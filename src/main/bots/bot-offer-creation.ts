@@ -14,6 +14,7 @@ import {
 } from './bot-controller-store'
 import type { BotOrigin } from './bot-controller'
 import { botRemoteOfferCreation } from './bot-remote-offer-creation'
+import { botManagerOf } from '../../shared/bots/bot-reports-to'
 
 type FromOffer = NonNullable<BotCreateParams['fromOffer']>
 export type BotOfferCreateInput = BotCreateParams & { fromOffer: FromOffer }
@@ -83,7 +84,10 @@ export function botOfferCreation(deps: BotOfferCreationDeps) {
           existing: true
         }
       }
-      const bot = await deps.makeBot(store, input, origin)
+      // The owner's card answer; absent (an older card), the new bot is filed under its proposer's team.
+      const helper = input.fromOffer.helper !== false
+      const reportsTo = (botManagerOf(proposer, store.getBots()) ?? proposer).id
+      const bot = await deps.makeBot(store, input, { ...origin, ...(helper ? { reportsTo } : {}) })
       store.saveBot(bot)
       store.saveBot({
         ...proposer,
