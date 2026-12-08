@@ -22594,6 +22594,7 @@
         "paused": "Les automatisations sont en pause pour que rien ne s’exécute deux fois. Activez-les une fois l’ancien bot désactivé dans {{app}}."
       },
       "botCreateOffer": {
+        "filedUnder": "Rangé sous : {{name}}",
         "heading": "Nouveau bot",
         "takesOverOne": "Reprend 1 espace de travail",
         "takesOverMany": "Reprend {{count}} espaces de travail",

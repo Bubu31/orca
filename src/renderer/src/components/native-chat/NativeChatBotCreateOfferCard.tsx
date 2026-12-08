@@ -6,6 +6,7 @@ import { ArrowUpRight, ChevronRight, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots, useCardBot } from '@/lib/bot-catalog'
@@ -274,6 +275,18 @@ function OfferCard({ messageId, teammate, ...props }: OfferCardProps): React.JSX
         </div>
         {card.hostLabel ? (
           <NativeChatBotOfferHost host={card.hostLabel} problem={card.blockedHint} />
+        ) : null}
+        {card.fileUnder ? (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Checkbox
+              checked={card.helper[0]}
+              disabled={creating}
+              onCheckedChange={(next) => card.helper[1](next === true)}
+            />
+            {t('components.native-chat.botCreateOffer.filedUnder', 'Filed under {{name}}', {
+              name: card.fileUnder.name
+            })}
+          </label>
         ) : null}
         {hasDetails ? (
           <Button

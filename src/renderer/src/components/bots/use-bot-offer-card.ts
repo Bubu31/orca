@@ -7,7 +7,11 @@ import { useTranslate } from '@/i18n/use-translate'
 import { createBot, openBotHomeTabById } from '@/lib/bot-catalog'
 import type { Bot } from '../../../../shared/bot-types'
 import { botHostHas } from '@/lib/bot-host-status'
-import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
+import {
+  BOTS_REPORTS_TO_RUNTIME_CAPABILITY,
+  BOTS_TEMPLATES_RUNTIME_CAPABILITY
+} from '../../../../shared/bot-runtime-capabilities'
+import { botManagerOf } from '../../../../shared/bots/bot-reports-to'
 import {
   botCreateOfferState,
   proposalCreateParams,
@@ -176,10 +180,22 @@ export function useBotOfferCard({
       })
       .finally(() => setCreating(false))
   }
+  // Made on its proposer's host, it joins the proposer's team unless the owner unticks it.
+  const [helper, setHelper] = useState(offer.proposal.helper !== false)
+  const fileUnder =
+    !teammate && !explicit && botHostHas(proposer.hostId, BOTS_REPORTS_TO_RUNTIME_CAPABILITY)
+      ? (botManagerOf(
+          proposer,
+          bots.filter((bot) => bot.hostId === proposer.hostId)
+        ) ?? proposer)
+      : null
   const submit = (target: BotOfferRoute | undefined, params: BotCreateParams) =>
     runCreate(async () => {
       if (!explicit && (!target || target.hostId === proposer.hostId)) {
-        return createBot(proposer.hostId, { ...params, fromOffer })
+        return createBot(proposer.hostId, {
+          ...params,
+          fromOffer: fileUnder ? { ...fromOffer, helper } : fromOffer
+        })
       }
       if (!source || !target || source.blocked || target.blocked) {
         throw botOfferHostError(target?.label ?? explicit?.label ?? proposer.name)
@@ -238,6 +254,9 @@ export function useBotOfferCard({
     blockedHint,
     canOpen: !teammate && Boolean(createdRef && (!remote || !routeBlocked)),
     worktrees: remote ? undefined : offer.proposal.worktrees,
+    /** The main bot it would report to, while the card can still create it; null when not filed here. */
+    fileUnder: /^(open|nameTaken)$/.test(state.kind) ? fileUnder : null,
+    helper: [helper, setHelper] as const,
     agent,
     checkHostId: agentHostId ?? proposer.hostId,
     asked:
