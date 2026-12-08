@@ -92,7 +92,7 @@ const BOT_CHATS_SEEN_METHOD = defineMethod({
 })
 
 /** A bot by id or name (any case), read from the roster alone: no bot's waits or items are built. */
-function botNamed(runtime: OrcaRuntimeService, selector: string): Bot {
+export function botNamed(runtime: OrcaRuntimeService, selector: string): Bot {
   runtime.bots.assertEnabled()
   const bots = runtime.bots.list()
   const key = selector.toLowerCase()
