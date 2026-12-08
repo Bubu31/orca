@@ -1,12 +1,10 @@
-// `orca bot set`: settings of a bot's record that its own chat or its owner's shell may change.
+// `orca bot set`: settings of a bot's record that only its owner changes; a bot's chat is refused.
 import type { CommandHandler } from '../dispatch/dispatch'
 import { getOptionalStringFlag } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { callerChat } from '../automations/automation-caller-chat'
 import type { RuntimeStatus } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { BOTS_REPORTS_TO_RUNTIME_CAPABILITY } from '../../shared/bot-runtime-capabilities'
-import type { BotRosterEntry } from '../../shared/bot-roster'
 import { BOT_REPORTS_TO_CYCLE, BOT_REPORTS_TO_UNKNOWN } from '../../shared/bots/bot-reports-to'
 import type { Bot } from '../../shared/bot-types'
 import { callBots, findBot } from './bot'
@@ -15,22 +13,6 @@ const REFUSALS: Record<string, string> = {
   [BOT_REPORTS_TO_UNKNOWN]: 'No bot on this computer has that id. Nothing was changed.',
   [BOT_REPORTS_TO_CYCLE]:
     'A bot can’t report to itself or to one of its own helpers. Nothing was changed.'
-}
-
-/** The bot --bot names, else the bot whose chat runs this. */
-async function targetBot(client: Parameters<CommandHandler>[0]['client'], selector?: string) {
-  if (selector) {
-    return findBot(client, selector)
-  }
-  const { result } = await client.call<{ bots: BotRosterEntry[] }>('bots.roster', {
-    ...callerChat(),
-    withoutChats: true
-  })
-  const self = result.bots.find((entry) => entry.self)
-  if (!self) {
-    throw new RuntimeClientError('invalid_argument', 'Name the bot with --bot <name>.')
-  }
-  return self
 }
 
 export const BOT_SET_HANDLERS: Record<string, CommandHandler> = {
@@ -56,7 +38,11 @@ export const BOT_SET_HANDLERS: Record<string, CommandHandler> = {
         'This Orca can’t file a bot under another yet. Update Orca on the computer the bots run on. Nothing was changed.'
       )
     }
-    const bot = await targetBot(client, getOptionalStringFlag(flags, 'bot'))
+    const selector = getOptionalStringFlag(flags, 'bot')
+    if (!selector) {
+      throw new RuntimeClientError('invalid_argument', 'Name the bot to file with --bot <name>.')
+    }
+    const bot = await findBot(client, selector)
     const manager = reportsTo === undefined ? null : await findBot(client, reportsTo)
     const result = await callBots<{ bot: Bot }>(client, 'bots.update', {
       botId: bot.id,

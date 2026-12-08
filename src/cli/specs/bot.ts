@@ -52,11 +52,11 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'set'],
     summary: 'File a bot under the bot it reports to, or back at the top level',
-    usage: 'orca bot set [--bot <name>] --reports-to <bot> | --no-reports-to [--json]',
+    usage: 'orca bot set --bot <name> --reports-to <bot> | --no-reports-to [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'bot', 'reports-to', 'no-reports-to'],
     booleanFlags: ['no-reports-to'],
     notes: [
-      'Run from a bot’s chat it changes that bot; --bot names another bot on this computer.',
+      'Your owner’s call only: a bot’s chat is refused. A bot proposing a new bot says where it would be filed with `bot create --offer`, and your owner confirms it on the card.',
       'One level deep: filed under a bot that itself reports to another, it reports to that one instead, and its own helpers move with it. A bot can’t report to itself or to one of its helpers.',
       'Both bots must be on the same computer. Deleting a bot moves its helpers back to the top level.'
     ]

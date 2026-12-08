@@ -16,6 +16,9 @@ import { advanceBotToolsEpoch } from '../../../bots/bot-tools-revision'
 import { botToolRelay } from '../../../bots/tool-relay/bot-tool-relay'
 import { normalizeBotProjectUpdate } from '../../../../shared/bots/bot-project-context'
 
+export const BOT_REPORTS_TO_OWNER_ONLY =
+  'Only your owner files a bot under another bot, in Orca. Nothing was changed.'
+
 export async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (params.updates.slackMirror !== undefined) {
     ownerOnly(context, 'Only the owner can change what posts to Slack')
@@ -30,9 +33,12 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
   ) {
     ownerOnly(context, 'Only your owner changes your Who can ask or permissions, in Orca.')
   }
-  if (u.reportsTo !== undefined && botShareScopedView(context)) {
-    // A teammate sees this one bot only, so a manager they pick could name one they can't see.
-    throw new InvalidArgumentError('Only the owner files a bot under another.')
+  if (u.reportsTo !== undefined) {
+    // A bot only proposes where a new bot is filed (`bot create --offer`); its owner decides.
+    ownerOnly(context, BOT_REPORTS_TO_OWNER_ONLY)
+    if (botShareScopedView(context)) {
+      throw new InvalidArgumentError(BOT_REPORTS_TO_OWNER_ONLY)
+    }
   }
   let projectChanged = false
   const bot = await context.runtime.bots.update(params.botId, (current) => {
