@@ -187,9 +187,10 @@ export function formatBotRosterEntry(entry: BotRosterEntry): string {
   ].join('\n')
 }
 
-/** `bot list`'s entries for the bot asking: its team first (the bots that report to it, or its
- *  fellow helpers and their main bot), then every other bot. No caller or no team: one section. */
+/** `bot list`'s entries for the bot asking: itself, its team (the bots that report to it, or its
+ *  fellow helpers and their main bot), then every other bot. No caller or no team: no helpers. */
 export function botRosterSections(bots: readonly BotRosterEntry[]): {
+  self: BotRosterEntry[]
   helpers: BotRosterEntry[]
   others: BotRosterEntry[]
 } {
@@ -200,7 +201,11 @@ export function botRosterSections(bots: readonly BotRosterEntry[]): {
     !entry.server &&
     rootId !== undefined &&
     (entry.reportsTo?.id === rootId || entry.id === rootId)
-  return { helpers: bots.filter(team), others: bots.filter((entry) => !team(entry)) }
+  return {
+    self: self ? [self] : [],
+    helpers: bots.filter(team),
+    others: bots.filter((entry) => !entry.self && !team(entry))
+  }
 }
 
 export const BOT_ROSTER_COMMANDS = [

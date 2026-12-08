@@ -19,11 +19,12 @@ import { orcaCloudNeedsSignIn } from '../../shared/bots/host-orca-sign-in'
 
 /** The asking bot's team under "Your helpers", then the rest; a flat list when it has none. */
 function rosterLines(bots: readonly BotRosterEntry[]): string[] {
-  const { helpers, others } = botRosterSections(bots)
+  const { self, helpers, others } = botRosterSections(bots)
   if (helpers.length === 0) {
     return bots.map(formatBotRosterEntry)
   }
   return [
+    ...self.map(formatBotRosterEntry),
     `Your helpers (look here first):\n\n${helpers.map(formatBotRosterEntry).join('\n\n')}`,
     `Other bots:\n\n${others.map(formatBotRosterEntry).join('\n\n')}`
   ]
