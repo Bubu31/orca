@@ -1,9 +1,8 @@
-/** Where the owner put a bot in this device's Bots list, by its host-keyed entry key. */
+/** How the owner shows a bot in this device's Bots list, by its host-keyed entry key. Which bot it
+ *  lists under is the host's `reportsTo`, the same on every device. */
 export type BotSidebarPlacement = {
   /** Left out of the list until Show hidden bots is on. */
   hidden?: true
-  /** The main bot's entry key this bot lists under, as one of its helpers. */
-  parent?: string
   /** As a main bot: its helpers list under it; absent keeps them folded. */
   helpersOpen?: true
 }
@@ -12,14 +11,13 @@ export type BotSidebarPlacements = Record<string, BotSidebarPlacement>
 
 export type BotSidebarPlacementPatch = {
   hidden?: boolean
-  parent?: string | null
   helpersOpen?: boolean
 }
 
 /** Placements kept; the oldest choices go first past this. */
 export const BOT_SIDEBAR_PLACEMENTS_MAX = 500
 
-function normalizePlacement(key: string, value: unknown): BotSidebarPlacement | null {
+function normalizePlacement(value: unknown): BotSidebarPlacement | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null
   }
@@ -27,9 +25,6 @@ function normalizePlacement(key: string, value: unknown): BotSidebarPlacement | 
   const placement: BotSidebarPlacement = {}
   if (saved.hidden === true) {
     placement.hidden = true
-  }
-  if (typeof saved.parent === 'string' && saved.parent.length > 0 && saved.parent !== key) {
-    placement.parent = saved.parent
   }
   if (saved.helpersOpen === true) {
     placement.helpersOpen = true
@@ -43,7 +38,7 @@ export function normalizeBotSidebarPlacements(value: unknown): BotSidebarPlaceme
     return {}
   }
   const kept = Object.entries(value).flatMap(([key, saved]) => {
-    const placement = normalizePlacement(key, saved)
+    const placement = normalizePlacement(saved)
     return placement ? [[key, placement] as const] : []
   })
   return Object.fromEntries(kept.slice(-BOT_SIDEBAR_PLACEMENTS_MAX))
@@ -67,7 +62,7 @@ export function withBotSidebarPlacement(
     }
   }
   const next = Object.entries(placements).filter(([existing]) => existing !== key)
-  const placement = normalizePlacement(key, merged)
+  const placement = normalizePlacement(merged)
   if (placement) {
     next.push([key, placement])
   }
@@ -84,24 +79,34 @@ export type NestedBotSidebarEntries<E> = {
 }
 
 /** The arranged rows with hidden bots left out and helpers moved under their main bot, one level
- *  deep. A helper whose main bot isn't listed, or is hidden, lists on its own; `keep` (the open bot) always lists. */
+ *  deep. `mainOf` names an entry's main bot key (from its host's reportsTo). A helper whose main bot
+ *  isn't listed, or is hidden, lists on its own; `keep` (the open bot) always lists. */
 export function nestBotSidebarEntries<E extends { id: string; kind: 'bot' | 'group' }>(
   arranged: readonly E[],
   placements: Readonly<BotSidebarPlacements>,
-  options: { showHidden: boolean; keep: (id: string) => boolean }
+  options: {
+    showHidden: boolean
+    keep: (id: string) => boolean
+    mainOf: (entry: E) => string | undefined
+  }
 ): NestedBotSidebarEntries<E> {
   const listed = arranged.filter(
     (entry) => options.showHidden || !placements[entry.id]?.hidden || options.keep(entry.id)
   )
-  const listedBots = new Set(listed.flatMap((entry) => (entry.kind === 'bot' ? [entry.id] : [])))
+  const listedBots = new Map(
+    listed.flatMap((entry) => (entry.kind === 'bot' ? [[entry.id, entry] as const] : []))
+  )
+  const declaredMain = (entry: E): string | undefined =>
+    entry.kind === 'bot' ? options.mainOf(entry) : undefined
   const mainOf = (entry: E): string | null => {
-    const parent = entry.kind === 'bot' ? placements[entry.id]?.parent : undefined
+    const parent = declaredMain(entry)
+    const main = parent ? listedBots.get(parent) : undefined
     // A hidden main bot takes no helpers, even while it lists (open, or Show hidden bots).
-    if (!parent || !listedBots.has(parent) || placements[parent]?.hidden) {
+    if (!parent || !main || parent === entry.id || placements[parent]?.hidden) {
       return null
     }
-    // One level: a bot placed under another listed bot takes no helpers, so a cycle lists both.
-    const grandparent = placements[parent]?.parent
+    // One level, as the host keeps it: an older host's chain lists both rather than nest deeper.
+    const grandparent = declaredMain(main)
     return grandparent && listedBots.has(grandparent) ? null : parent
   }
   const helpers = new Map<string, E[]>()

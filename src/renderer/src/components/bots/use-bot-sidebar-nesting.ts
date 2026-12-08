@@ -15,10 +15,11 @@ import {
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
+import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 
 type E = BotSidebarEntry<Bot, BotGroup, FolderWorkspace>
 
-/** The arranged rows as the owner placed them: hidden bots out, helpers under their main bot. The
+/** The arranged rows as the owner placed them: hidden bots out, helpers under the bot they report to. The
  *  open bot (or the one owning the open worker) and any bot that needs its owner list even hidden or folded. Only top-level rows drag. */
 export function useBotSidebarNesting(
   arranged: readonly E[],
@@ -47,7 +48,12 @@ export function useBotSidebarNesting(
     )
     const nested = nestBotSidebarEntries(arranged, placements, {
       showHidden,
-      keep: (id) => kept.has(id)
+      keep: (id) => kept.has(id),
+      // reportsTo names a bot on the same host, so its key takes this bot's host.
+      mainOf: (entry) =>
+        entry.kind === 'bot' && entry.bot.reportsTo
+          ? botSidebarEntryKey({ hostId: entry.bot.hostId, id: entry.bot.reportsTo })
+          : undefined
     })
     const topLevelIds = nested.entries.flatMap(({ id }) => (nested.parentOf.has(id) ? [] : [id]))
     return {

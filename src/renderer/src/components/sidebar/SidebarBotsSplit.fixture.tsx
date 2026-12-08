@@ -205,6 +205,11 @@ export const onboardingCard = onboarding({ skipped: false })
 export const onboardingSkipped = onboarding({ skipped: true })
 export const onboardingSkippedNarrow = onboarding({ skipped: true, width: 220 })
 
+// Docs and Deps report to Release, as their host keeps it.
+const FILED_BOTS = MANY_BOTS.map((owner) =>
+  owner.id === 'docs' || owner.id === 'deps' ? { ...owner, reportsTo: 'release' } : owner
+)
+
 function placed({
   helpersOpen,
   showHiddenBots
@@ -227,12 +232,10 @@ function placed({
       botSidebarView: { ...DEFAULT_BOT_SIDEBAR_VIEW, showHiddenBots },
       botSidebarPlacements: {
         'local/release': helpersOpen ? { helpersOpen: true } : {},
-        'local/docs': { parent: 'local/release' },
-        'local/deps': { parent: 'local/release' },
         'local/nudge': { hidden: true }
       }
     },
-    setup: () => stubBots(MANY_BOTS),
+    setup: () => stubBots(FILED_BOTS),
     render: () => (
       <ConfirmationDialogProvider>
         <SidebarFrame />

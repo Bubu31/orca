@@ -14,13 +14,14 @@ export const BotSidebarViewParam = lazyZodSchema(() =>
   })
 )
 
-/** `botSidebarPlacements` in ui.set: bots hidden or nested under a main bot, by entry key. */
+/** `botSidebarPlacements` in ui.set: bots hidden, and main bots' helpers unfolded, by entry key. */
 export const BotSidebarPlacementsParam = lazyZodSchema(() =>
   z.record(
     z.string(),
     z
       .object({
         hidden: z.literal(true).optional(),
+        // Sent by builds that kept nesting per device; ignored, as the host's reportsTo decides it.
         parent: z.string().min(1).optional(),
         helpersOpen: z.literal(true).optional()
       })
