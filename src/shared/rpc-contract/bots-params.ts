@@ -207,6 +207,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     cancelledWait,
     lookAtRevision,
     lookAtEpoch,
+    reportsTo,
     ...rest
   } = updates
   const next: Bot = { ...bot, ...rest }
@@ -224,6 +225,11 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     (updates.avatarColor !== undefined || updates.avatarOutfit !== undefined)
   ) {
     next.avatar = bot.generatedOverMascot
+  }
+  if (reportsTo === null) {
+    delete next.reportsTo
+  } else if (reportsTo !== undefined) {
+    next.reportsTo = reportsTo
   }
   if (offerAnswer) {
     next.offerAnswers = withBotOfferAnswer(bot.offerAnswers, offerAnswer)

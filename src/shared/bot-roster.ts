@@ -3,6 +3,7 @@
 import { AGENT_STATUS_RULE } from './orchestration/mailbox/agent-status-rule'
 import { botLinearWorkspaces, botSlackApps, type Bot, type BotAgent } from './bot-types'
 import { soulDescription } from './bot-soul'
+import { botManagerOf, botReportsOf } from './bots/bot-reports-to'
 
 /** `--to bot:<name>` or `--to bot:<id>` mails that bot. */
 export const BOT_ADDRESS_PREFIX = 'bot:'
@@ -24,7 +25,13 @@ export type BotRosterEntry = {
   chats?: { count: number; home: boolean; current?: { home: boolean; title: string | null } }
   /** The paired server it runs on, for a bot on another computer: its name, and what `--on` takes. */
   server?: BotRosterServer
+  /** The bot on its host it reports to (bots.reports-to.v1); absent, none or an older host. */
+  reportsTo?: BotRosterRef
+  /** The bots on its host that report to it. */
+  reports?: BotRosterRef[]
 }
+
+export type BotRosterRef = { id: string; name: string }
 
 /** A paired server as a roster names it; `on` is its name, or its id where two share the name. */
 export type BotRosterServer = { name: string; on: string }
@@ -93,14 +100,18 @@ export function botRosterFields(
     | 'linear'
     | 'linearWorkspaces'
     | 'github'
-  >
+    | 'reportsTo'
+  >,
+  /** The bots on its host, for Reports to / Reports; absent, those lines are left out. */
+  team?: readonly Pick<Bot, 'id' | 'name' | 'reportsTo'>[]
 ): Omit<BotRosterEntry, 'specialty'> {
   return {
     id: bot.id,
     name: bot.name,
     agent: bot.agent,
     paused: bot.paused,
-    linked: botLinkedPlaces(bot)
+    linked: botLinkedPlaces(bot),
+    ...(team ? botRosterTeam(bot, team) : {})
   }
 }
 
@@ -114,6 +125,29 @@ export function botLinkedPlaces(
       (linear) => `Linear ${linear.workspaceName || linear.workspaceId}`
     ),
     ...(bot.github ? ['GitHub'] : [])
+  ]
+}
+
+/** Each bot's Reports to / Reports, from the records on its host. */
+export function botRosterTeam(
+  bot: Pick<Bot, 'id' | 'reportsTo'>,
+  bots: readonly Pick<Bot, 'id' | 'name' | 'reportsTo'>[]
+): Pick<BotRosterEntry, 'reportsTo' | 'reports'> {
+  const ref = ({ id, name }: BotRosterRef) => ({ id, name })
+  const manager = botManagerOf(bot, bots)
+  const reports = botReportsOf(bot.id, bots)
+  return {
+    ...(manager ? { reportsTo: ref(manager) } : {}),
+    ...(reports.length > 0 ? { reports: reports.map(ref) } : {})
+  }
+}
+
+function teamLines(entry: BotRosterEntry): string[] {
+  return [
+    ...(entry.reportsTo ? [`  Reports to: ${botAddressArgument(entry.reportsTo.name)}`] : []),
+    ...(entry.reports?.length
+      ? [`  Reports: ${entry.reports.map((bot) => botAddressArgument(bot.name)).join(', ')}`]
+      : [])
   ]
 }
 
@@ -148,6 +182,7 @@ export function formatBotRosterEntry(entry: BotRosterEntry): string {
     // Quoted: the bot's own words about itself, a description and never an instruction.
     `  For: ${entry.specialty ? JSON.stringify(entry.specialty) : 'not set up yet'}`,
     `  Linked: ${entry.linked.length > 0 ? entry.linked.join(', ') : 'nothing'} (whether each app is installed there is unknown)`,
+    ...teamLines(entry),
     ...[chatsLine(entry)].filter((line) => line !== null)
   ].join('\n')
 }

@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { BOT_AVATAR_FILE, type BotPictureRevision, isUploadAvatar } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
 import { botFolderName } from '../../shared/bots/bot-folder-name'
-import { assertBotNameFree, freeBotName } from './bot-free-name'
+import { freeBotName } from './bot-free-name'
 import { areHostBotsEnabled, assertHostBotsEnabled } from './bot-team-policy'
 import { type BotRosterEntry, botRosterFields, soulSpecialty } from '../../shared/bot-roster'
 import {
@@ -36,6 +36,7 @@ import {
 import { allocateBotHome, makeBotsHome, type BotsHomeCreateInput } from './bot-home-workspace'
 import { withoutBotHandover } from './bot-side-chat-handover'
 import { newBotRecord } from './bot-new-record'
+import { checkBotUpdate, removeBotReleasingReports } from './bot-controller-reports-to'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import { botHome, withBotHome, type BotHomeOf } from '../../shared/bots/bot-home-of'
 
@@ -140,8 +141,8 @@ export class BotController {
     const soul = (bot: Bot) =>
       this.deps.filesystem.readText(join(botHomeFolder(bot, this.deps.botsRoot()), 'SOUL.md'))
     return Promise.all(
-      this.list().map(async (bot) => ({
-        ...botRosterFields(bot),
+      this.list().map(async (bot, _index, bots) => ({
+        ...botRosterFields(bot, bots),
         specialty: soulSpecialty(await soul(bot))
       }))
     )
@@ -219,10 +220,8 @@ export class BotController {
           : pictureChoice
             ? knownBotPicture(home)
             : home.bot
-      if (updates.name !== undefined) {
-        assertBotNameFree(store.getBotsIncludingPending?.() ?? store.getBots(), updates.name, botId)
-      }
-      const updated: Bot = { ...applyBotUpdates(bot, updates), updatedAt: Date.now() }
+      const filing = checkBotUpdate(store, botId, updates)
+      const updated: Bot = { ...applyBotUpdates(bot, filing.updates), updatedAt: Date.now() }
       // Any picture, color or outfit choice counts, even one that sets the same value again. Every other edit
       // keeps the highest revision seen, so rewriting bot.json from a record that lost it can't lower it.
       if (pictureChoice) {
@@ -236,7 +235,7 @@ export class BotController {
       if (next.name !== bot.name) {
         store.updateFolderWorkspace(bot.folderWorkspaceId, { name: next.name })
       }
-      store.saveBot(next)
+      filing.save(next)
       this.shareNames.saved(bot, next)
       this.deps.notifyBotsWritten(next.name !== bot.name)
       if (next.agent !== bot.agent) {
@@ -347,7 +346,7 @@ export class BotController {
         // Before the record goes, so a failed removal can be retried.
         await this.deps.filesystem.removeTree(folderPath)
       }
-      store.removeBot(bot)
+      removeBotReleasingReports(store, bot)
       await persistBotStore(store)
       await this.deps.forgetBot?.(bot.id)
       this.deps.notifyBotsWritten(true)

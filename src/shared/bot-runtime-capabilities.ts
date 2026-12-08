@@ -155,6 +155,10 @@ export const BOTS_ITEM_MARK_PRUNE_RUNTIME_CAPABILITY = 'bots.item-mark-prune.v1'
 // Host accepts `projectId` on `bots.create` and remote offer creation (`bots.offer.reserve`/`bots.offer.create`).
 export const BOTS_PROJECT_BINDING_RUNTIME_CAPABILITY = 'bots.project-binding.v1' as const
 
+// Host keeps `reportsTo` on a bot (bots.update, bots.list, bots.roster): one level, same host. An older
+// host's strict update refuses the field and its record drops it, so clients file bots only where advertised.
+export const BOTS_REPORTS_TO_RUNTIME_CAPABILITY = 'bots.reports-to.v1' as const
+
 export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_GROUPS_RUNTIME_CAPABILITY,
   BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY,
@@ -195,5 +199,6 @@ export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_CREATE_OFFER_DESTINATION_RUNTIME_CAPABILITY,
   BOTS_REMOTE_OFFER_ACCEPT_RUNTIME_CAPABILITY,
   BOTS_ITEM_MARK_PRUNE_RUNTIME_CAPABILITY,
-  BOTS_PROJECT_BINDING_RUNTIME_CAPABILITY
+  BOTS_PROJECT_BINDING_RUNTIME_CAPABILITY,
+  BOTS_REPORTS_TO_RUNTIME_CAPABILITY
 ] as const
