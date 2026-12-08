@@ -147,6 +147,28 @@ export const BOT_HANDLERS: Record<string, CommandHandler> = {
         `${value.focused ? 'Opened and focused' : 'Opened'} ${value.title ? JSON.stringify(value.title) : value.chatId} in ${value.bot}'s tabs.`
     )
   },
+  'bot chats close': async ({ flags, client, json }) => {
+    const chatId = getOptionalStringFlag(flags, 'chat')
+    if (!chatId) {
+      throw new RuntimeClientError('invalid_argument', 'Missing <chat-id>')
+    }
+    const bot = getOptionalStringFlag(flags, 'bot')
+    const result = await callBots<{
+      bot: string
+      chatId: string
+      title: string | null
+      closed: boolean
+      reason?: string
+    }>(client, 'bots.chats.close', { ...callerChat(), ...(bot ? { bot } : {}), chatId })
+    const name = result.result.title ? JSON.stringify(result.result.title) : result.result.chatId
+    if (!result.result.closed) {
+      throw new RuntimeClientError(
+        'bot_chat_not_closed',
+        `${name} is not closed yet: ${result.result.reason ?? 'its session is still running'}`
+      )
+    }
+    printResult(result, json, (value) => `Closed ${name} in ${value.bot}'s chats.`)
+  },
   'bot list': async ({ client, json }) => {
     const callerTerminalHandle = process.env.ORCA_TERMINAL_HANDLE?.trim() || undefined
     const result = await client.call<{

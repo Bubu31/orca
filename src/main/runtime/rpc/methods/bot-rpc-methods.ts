@@ -1,6 +1,7 @@
 import { BOT_GROUP_METHODS } from './bot-groups'
 import { BOT_METHODS } from './bots'
 import { BOT_TAKE_OVER_METHOD } from './bots-take-over'
+import { BOT_CHATS_CLOSE_METHOD } from './bots-chats-close'
 import { BOT_RUN_SEND_AGAIN_METHOD } from './bots-run-send-again'
 import { BOT_ACCESS_METHODS } from './bots-access'
 import { BOT_SLACK_METHODS } from './bots-slack'
@@ -40,6 +41,7 @@ import { WEBHOOK_METHODS } from './webhooks'
 
 export const BOT_RPC_METHODS = [
   ...BOT_METHODS,
+  BOT_CHATS_CLOSE_METHOD,
   BOT_TAKE_OVER_METHOD,
   BOT_RUN_SEND_AGAIN_METHOD,
   ...BOT_GROUP_METHODS,
