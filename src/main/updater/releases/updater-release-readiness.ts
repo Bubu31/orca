@@ -11,7 +11,7 @@ import { raceWithAbort } from './updater-release-delay'
 
 const inFlightAssetHeads = new Map<string, Promise<ReleaseReadiness>>()
 
-const RELEASES_DOWNLOAD_BASE = 'https://github.com/stablyai/orca/releases/download'
+const RELEASES_DOWNLOAD_BASE = 'https://github.com/Bubu31/orca/releases/download'
 export const FETCH_TIMEOUT_MS = 5000
 
 export function getReleaseDownloadUrl(tag: string): string {
@@ -143,7 +143,7 @@ async function getReleaseAssetReadiness(
     forceManualRedirect ||
     (process.platform === 'win32' &&
       (isRelativeAsset ||
-        /^https:\/\/github\.com\/stablyai\/orca\/releases\/download\//i.test(assetName)))
+        /^https:\/\/github\.com\/Bubu31\/orca\/releases\/download\//i.test(assetName)))
   const assetUrl = isRelativeAsset
     ? getReleaseAssetUrl(tag, assetName.split('/').findLast(Boolean) ?? assetName)
     : assetName
