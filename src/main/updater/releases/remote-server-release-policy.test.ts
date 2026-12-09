@@ -311,7 +311,7 @@ describe('resolveRemoteServerReleaseTarget', () => {
                 'redirect',
                 302,
                 'HEAD',
-                `https://github.com/stablyai/orca/releases/tag/${tag}`
+                `https://github.com/Bubu31/orca/releases/tag/${tag}`
               )
             })
           }
