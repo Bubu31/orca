@@ -13,7 +13,7 @@ vi.mock('../../network/http-client', () => ({
 
 const ORIGINAL_PLATFORM = process.platform
 const ORIGINAL_ARCH = process.arch
-const RELEASES = 'https://github.com/stablyai/orca/releases'
+const RELEASES = 'https://github.com/Bubu31/orca/releases'
 const HOURLY = '1.4.281-hourly.202611281800'
 
 const LEGS = [
