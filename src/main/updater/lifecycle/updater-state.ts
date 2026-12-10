@@ -14,7 +14,8 @@ import type { TeamUpdateApproval, TeamUpdatePolicy } from '../releases/updater-r
 import { PrereleaseFallback } from '../releases/prerelease-fallback'
 import { UpdateNudgeCampaign } from '../nudges/update-nudge-campaign'
 
-export const AUTO_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
+// Fork perso channel: daily perso builds should arrive within hours.
+export const AUTO_UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
 export const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
 export const TEAM_POLICY_CHECK_RETRY_MS = 15_000
 // #7576: back off persistent feed failures up to this cap; completed checks reset the cadence.
