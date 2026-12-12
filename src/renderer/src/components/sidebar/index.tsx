@@ -47,6 +47,7 @@ import { SidebarContentViewport } from './SidebarContentViewport'
 import { SidebarSectionDragArea } from './SidebarSectionDragOverlay'
 import { PROJECTS_SECTION_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
 import { selectSidebarBotsShown } from './worktree-list/navigation/sidebar-keyboard-cycle-state'
+import { selectBotsEnabled } from '@/lib/bots-enabled'
 import { selectActivityInboxEnabled } from '@/lib/activity-center-enabled'
 import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
 import {
@@ -176,10 +177,17 @@ function Sidebar({
   const sectionOrder = sidebarSectionOrder({ sidebarProjectsFirst, sidebarThreadsPosition })
   // One reading with the workspace shortcut, which must know a Projects fold applies before Bots mounts.
   const botsShown = useAppStore((s) => !setScoped && selectSidebarBotsShown(s))
+  const botsEnabled = useAppStore(selectBotsEnabled)
+  const botDrawerOpen = botsShown && botDashboardDrawerOpen
   const drawerCoversSeam =
-    workspaceBoardRenderedOpen ||
-    (showAgentDashboard && agentDashboardDrawerOpen) ||
-    (botsShown && botDashboardDrawerOpen)
+    workspaceBoardRenderedOpen || (showAgentDashboard && agentDashboardDrawerOpen) || botDrawerOpen
+  const boardHostProps = {
+    sidebarOpen,
+    workspaceBoardOpen,
+    closeWorkspaceBoard,
+    leftSidebarStyle,
+    statusBarVisible
+  }
   const threadsEnabled = !setScoped && settings?.experimentalThreadsView === true
   const threadsShown = threadsEnabled && sidebarBody !== 'agents'
   const projectsCollapsed = useAppStoreKey(
@@ -400,25 +408,11 @@ function Sidebar({
         />
       ) : null}
       {showAgentDashboard ? (
-        <AgentDashboardSidebarHost.WithFallback
-          fallback={null}
-          sidebarOpen={sidebarOpen}
-          workspaceBoardOpen={workspaceBoardOpen}
-          closeWorkspaceBoard={closeWorkspaceBoard}
-          leftSidebarStyle={leftSidebarStyle}
-          statusBarVisible={statusBarVisible}
-        />
+        <AgentDashboardSidebarHost.WithFallback fallback={null} {...boardHostProps} />
       ) : null}
       {botsEnabled ? (
         <React.Suspense fallback={null}>
-          <BotDashboardSidebarHost
-            boardShown={botsShown}
-            sidebarOpen={sidebarOpen}
-            workspaceBoardOpen={workspaceBoardOpen}
-            closeWorkspaceBoard={closeWorkspaceBoard}
-            leftSidebarStyle={leftSidebarStyle}
-            statusBarVisible={statusBarVisible}
-          />
+          <BotDashboardSidebarHost boardShown={botsShown} {...boardHostProps} />
         </React.Suspense>
       ) : null}
     </TooltipProvider>
