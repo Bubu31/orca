@@ -21,17 +21,17 @@ import {
   poppedOutBotEntryKeys
 } from './bot-sidebar-entry-keys'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
-import { BotSidebarDragFrame, type BotSidebarEntryDrag } from './BotSidebarDragFrame'
+import { BotSidebarDragFrame } from './BotSidebarDragFrame'
 import { BotGroupRow } from './BotGroupRow'
 import { BotSidebarPlacedEntry } from './BotSidebarPlacedEntry'
-import { useBotSidebarNesting } from './use-bot-sidebar-nesting'
+import { useBotSidebarPlacedRows } from './use-bot-sidebar-nesting'
 import { SharedBotRequestRows } from './sharing/SharedBotRequestRows'
 import { useSharedBotRequests } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { useBotGroupDelete } from './use-bot-group-delete'
 import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
 import { BotSidebarSectionHeader } from './BotSidebarSectionHeader'
 import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { useBotHomeWorkers, useBotSidebarArrangement } from './use-bot-sidebar-arrangement'
+import { useBotHomeWorkers } from './use-bot-sidebar-arrangement'
 
 import { LazyBotGroupMembersDialog, LazyBotCreationDialog } from './lazy-bot-dialogs'
 import { useBotPreviewFacts } from './BotCollapsedPreview'
@@ -143,21 +143,16 @@ export function SidebarBotsSectionContent({
       asleepIds.add(key)
     }
   }
-  const arranged = useBotSidebarArrangement(
+  const { arranged, nested } = useBotSidebarPlacedRows({
     savedEntries,
-    homeWorkers,
+    savedHomeWorkers: homeWorkers,
     asleepIds,
     sortSignals,
     poppedOutEntryKeys,
-    { ignoreFilters: tabScoped }
-  )
-  const nested = useBotSidebarNesting(
-    arranged,
-    botWorkspaceId,
-    sortSignals,
+    activeWorkspaceId: botWorkspaceId,
     homeWorkersByHostIdentity,
-    { ignorePlacements: tabScoped }
-  )
+    tabScoped
+  })
   const entries = nested.entries
   const selectionForEntry = useBotSidebarSelection({
     entries,
@@ -201,8 +196,7 @@ export function SidebarBotsSectionContent({
   const factById = new Map(savedFacts.map((fact) => [botSidebarEntryKey(fact.bot), fact]))
   const facts = entries.flatMap((entry) => factById.get(entry.id) ?? [])
   // Bots reorder through the project-group header drag: one root bucket, each bot's order saved on its host.
-  const { topLevelIndex, botIdsByBucket } = nested
-  const drag = useBotSidebarReorder(entries, listRef, draggable, botIdsByBucket)
+  const drag = useBotSidebarReorder(entries, listRef, draggable, nested.botIdsByBucket)
 
   const listShown = !collapsed && entries.length > 0
   const onlyBot = windowScoped && savedEntries.length === 1 && unresolvedClaims.length === 0
@@ -346,17 +340,10 @@ export function SidebarBotsSectionContent({
                     revealId={revealId}
                     previewId={keyboardPreview?.botEntryKey}
                     renderEntry={(entry, _index, fallback, previewRef) => {
-                      const index = topLevelIndex.get(entry.id)
                       const rowRef = focusRequest?.refFor(entry.id) ?? previewRef
-                      const entryDrag: BotSidebarEntryDrag | undefined =
-                        (draggable || (windowDrag && entry.kind === 'bot')) && index !== undefined
-                          ? {
-                              index,
-                              dragging: drag.state.draggingGroupId === entry.id,
-                              settling: drag.state.draggingGroupId !== null,
-                              offset: drag.offsets?.get(entry.id) ?? 0,
-                              onPointerDown: (event) => drag.onHandlePointerDown(event, entry.id)
-                            }
+                      const entryDrag =
+                        draggable || (windowDrag && entry.kind === 'bot')
+                          ? drag.entryDrag(entry.id)
                           : undefined
                       const rename = {
                         beginRename: pendingRenameKey === entry.id,
@@ -395,11 +382,7 @@ export function SidebarBotsSectionContent({
                         selection: selectionForEntry(entry)
                       }
                       const placed = (row: React.ReactNode): React.ReactNode => (
-                        <BotSidebarPlacedEntry
-                          id={entry.id}
-                          nested={nested.parentOf.has(entry.id)}
-                          helpers={nested.helpers.get(entry.id)?.length ?? 0}
-                        >
+                        <BotSidebarPlacedEntry id={entry.id} nesting={nested}>
                           {row}
                         </BotSidebarPlacedEntry>
                       )
