@@ -29056,6 +29056,7 @@
     "dialog": {
       "spaceTitle": "Orca Space Beta",
       "dashboardTitle": "Orca Agent Dashboard",
+      "botDashboardTitle": "Orca Bots board",
       "importCookies": "Import Cookies",
       "cookieFiles": "Cookie Files",
       "allFiles": "All Files",
@@ -33450,6 +33451,29 @@
       "noMainBots": "No other bots",
       "moveToTop": "Move to top level"
     }
+  },
+  "botDashboard": {
+    "title": "Bots",
+    "open": "Bots board",
+    "close": "Close Bots board",
+    "lane": {
+      "needsYou": "Needs you",
+      "working": "Working",
+      "waiting": "Waiting"
+    },
+    "search": {
+      "placeholder": "Search bot, computer, or group…",
+      "label": "Search bots"
+    },
+    "filters": {
+      "thisComputer": "This computer",
+      "computer": "Computer",
+      "group": "Group"
+    },
+    "settingsLabel": "Bots board settings",
+    "modeAriaLabel": "Bots board open mode",
+    "reattach": "Return to main window",
+    "reattachTooltip": "Show the board beside the sidebar again"
   },
   "plugins": {
     "blockedByTeam": "Blocked by your team.",
