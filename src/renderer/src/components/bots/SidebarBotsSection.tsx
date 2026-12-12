@@ -20,17 +20,17 @@ import {
   getHostKeyedBotSidebarEntries,
   poppedOutBotEntryKeys
 } from './bot-sidebar-entry-keys'
-import { BotSidebarDragFrame, BotSidebarEntry, type BotSidebarEntryDrag } from './BotSidebarEntry'
+import { BotSidebarDragFrame, BotSidebarEntry } from './BotSidebarEntry'
 import { BotGroupRow } from './BotGroupRow'
 import { BotSidebarPlacedEntry } from './BotSidebarPlacedEntry'
-import { useBotSidebarNesting } from './use-bot-sidebar-nesting'
+import { useBotSidebarPlacedRows } from './use-bot-sidebar-nesting'
 import { SharedBotRequestRows } from './sharing/SharedBotRequestRows'
 import { useSharedBotRequests } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { useBotGroupDelete } from './use-bot-group-delete'
 import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
 import { BotSidebarSectionHeader } from './BotSidebarSectionHeader'
 import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { useBotHomeWorkers, useBotSidebarArrangement } from './use-bot-sidebar-arrangement'
+import { useBotHomeWorkers } from './use-bot-sidebar-arrangement'
 
 import {
   LazyBotGroupMembersDialog,
@@ -176,21 +176,16 @@ export function SidebarBotsSection({
       homeWorkersByHostIdentity
     ]
   )
-  const arranged = useBotSidebarArrangement(
+  const { arranged, nested } = useBotSidebarPlacedRows({
     savedEntries,
     savedHomeWorkers,
     asleepIds,
     sortSignals,
     poppedOutEntryKeys,
-    { ignoreFilters: tabScoped }
-  )
-  const nested = useBotSidebarNesting(
-    arranged,
-    activeBotMatchWorkspaceId,
-    sortSignals,
+    activeWorkspaceId: activeBotMatchWorkspaceId,
     homeWorkersByHostIdentity,
-    { ignorePlacements: tabScoped }
-  )
+    tabScoped
+  })
   const entries = nested.entries
   const selectionForEntry = useBotSidebarSelection({
     entries,
@@ -225,8 +220,7 @@ export function SidebarBotsSection({
   }, [savedFacts, entries])
   const preview = summarizeBotPreview(facts)
   // Bots reorder through the project-group header drag: one root bucket, each bot's order saved on its host.
-  const { topLevelIndex, botIdsByBucket } = nested
-  const drag = useBotSidebarReorder(entries, listRef, botIdsByBucket)
+  const drag = useBotSidebarReorder(entries, listRef, nested.botIdsByBucket)
   const listShown = !collapsed && entries.length > 0
   const singleBotExpanded =
     windowScoped && savedEntries.length === 1 && unresolvedClaims.length === 0
@@ -349,17 +343,7 @@ export function SidebarBotsSection({
                     revealId={pendingRenameKey ?? reveal.request?.target.entryKey}
                     previewId={keyboardPreview?.botEntryKey}
                     renderEntry={(entry) => {
-                      const index = topLevelIndex.get(entry.id)
-                      const entryDrag: BotSidebarEntryDrag | undefined =
-                        draggable && index !== undefined
-                          ? {
-                              index,
-                              dragging: drag.state.draggingGroupId === entry.id,
-                              settling: drag.state.draggingGroupId !== null,
-                              offset: drag.state.previewOffsetsById?.get(entry.id) ?? 0,
-                              onPointerDown: (event) => drag.onHandlePointerDown(event, entry.id)
-                            }
-                          : undefined
+                      const entryDrag = draggable ? drag.entryDrag(entry.id) : undefined
                       const entrySelection = selectionForEntry(entry)
                       const rename = {
                         beginRename: pendingRenameKey === entry.id,
@@ -382,11 +366,7 @@ export function SidebarBotsSection({
                           />
                         </BotSidebarDragFrame>
                       ) : (
-                        <BotSidebarPlacedEntry
-                          id={entry.id}
-                          nested={nested.parentOf.has(entry.id)}
-                          helpers={nested.helpers.get(entry.id)?.length ?? 0}
-                        >
+                        <BotSidebarPlacedEntry id={entry.id} nesting={nested}>
                           <BotSidebarEntry
                             bot={entry.bot}
                             home={entry.home}
