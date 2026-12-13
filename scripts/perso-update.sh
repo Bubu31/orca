@@ -20,7 +20,7 @@ Usage: scripts/perso-update.sh [--force] [--official] [--no-push] [--skip-checks
   --tag vX.Y.Z   base on this official tag instead of the latest release
 
 Exit codes: 0 build launched, 10 nothing to do, 20 unresolved conflict, 30 checks failed, 1 other error.
-Env: PERSO_WORKTREE (default ~/orca-perso), PERSO_PR_BRANCHES, PERSO_FORK_BRANCHES.
+Env: PERSO_WORKTREE (default ~/orca-perso), PERSO_PR_BRANCHES, PERSO_FORK_BRANCHES, PERSO_ADAPTED_PREFIX.
 EOF
 }
 
@@ -42,6 +42,8 @@ PR_BRANCHES="${PERSO_PR_BRANCHES:-feat/bot-groups-hide:59565 feat/bot-dashboard:
 FORK_BRANCHES="${PERSO_FORK_BRANCHES:-fork/bot-chat-close}"
 BUILD_BRANCH=fork/perso-build
 CHANNEL_BRANCH=fork/perso-update-channel
+# Per PR branch, its commits as last built, rebased onto that official tag (generated).
+ADAPTED_PREFIX="${PERSO_ADAPTED_PREFIX:-perso/}"
 
 force=0 official=0 push=1 checks=1 base_tag=''
 while [[ $# -gt 0 ]]; do
@@ -110,43 +112,109 @@ log "building $version"
 mapfile -t official_tags < <(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$')
 work_branch=perso/integration-wip
 git checkout -q -B "$work_branch" "refs/tags/$base_tag"
-included=()
+included=() adapted_sources=() shipped_branches=()
 
-# Replays only the branch's own commits (not upstream main, not release-tag commits) onto the work branch.
-apply_branch() {
-  local branch="$1" label="$2" own oldest base onto tip conflicts
-  own="$(git rev-list --reverse --topo-order "origin/$branch" --not upstream/main "${official_tags[@]}")"
-  if [[ -z "$own" ]]; then
-    log "$branch: no commits of its own, skipped"
-    return
-  fi
+in_rebase() { [[ -d "$(git rev-parse --git-path rebase-merge)" ]]; }
+
+# Replays only the ref's own commits (not upstream main, not release-tag commits) onto $2 and sets
+# replay_tip ('' when it has none). Returns 1 with the rebase stopped on an unresolved conflict.
+replay() {
+  local ref="$1" onto="$2" own oldest base
+  replay_tip=''
+  own="$(git rev-list --reverse --topo-order "$ref" --not upstream/main "${official_tags[@]}")"
+  [[ -n "$own" ]] || return 0
   oldest="$(head -1 <<<"$own")"
   base="$(git rev-parse "$oldest^")"
-  if [[ "$(git rev-list --count "$base..origin/$branch")" != "$(wc -l <<<"$own" | tr -d ' ')" ]]; then
-    die "$branch is not a linear branch on upstream main or a release tag"
+  if [[ "$(git rev-list --count "$base..$ref")" != "$(wc -l <<<"$own" | tr -d ' ')" ]]; then
+    die "$ref is not a linear branch on upstream main or a release tag"
   fi
-  onto="$(git rev-parse HEAD)"
-  git checkout -q --detach "origin/$branch"
+  git checkout -q --detach "$ref"
   if ! git rebase -q --onto "$onto" "$base" >/dev/null 2>&1; then
     # Continue while rerere resolved every conflicted file of the stopped commit.
-    while [[ -d "$(git rev-parse --git-path rebase-merge)" ]] &&
-      [[ -z "$(git diff --name-only --diff-filter=U)" ]]; do
-      log "$branch: conflict resolved from a recorded resolution (rerere)"
+    while in_rebase && [[ -z "$(git diff --name-only --diff-filter=U)" ]]; do
+      log "${ref#origin/}: conflict resolved from a recorded resolution (rerere)"
       GIT_EDITOR=true git rebase --continue >/dev/null 2>&1 || true
     done
-    if [[ -d "$(git rev-parse --git-path rebase-merge)" ]]; then
-      log "CONFLICT replaying $branch onto $base_tag (+ branches before it), nothing pushed. Files:"
-      git diff --name-only --diff-filter=U | sed 's/^/    /' >&2
-      log "resolve in $WORKTREE: edit, git add, git rebase --continue (until done), then rerun;"
-      log "rerere records the resolution and replays it on later runs. Or: git rebase --abort."
-      exit $EXIT_CONFLICT
-    fi
+    in_rebase && return 1
   fi
-  tip="$(git rev-parse HEAD)"
+  replay_tip="$(git rev-parse HEAD)"
+}
+
+conflict_exit() {
+  log "CONFLICT replaying $1 onto $base_tag (+ branches before it), nothing pushed. Files:"
+  git diff --name-only --diff-filter=U | sed 's/^/    /' >&2
+  log "resolve in $WORKTREE: edit, git add, git rebase --continue (until done), then rerun;"
+  log "rerere records the resolution and replays it on later runs. Or: git rebase --abort."
+  exit $EXIT_CONFLICT
+}
+
+merge_replay() {
   git checkout -q "$work_branch"
-  git merge -q --no-ff -m "Merge $branch ($label) into $INTEGRATION_BRANCH" "$tip"
-  included+=("$branch ($label)")
-  log "$branch: merged"
+  if [[ -z "$replay_tip" ]]; then
+    log "$1: no commits of its own, skipped"
+    return 1
+  fi
+  git merge -q --no-ff -m "Merge $1 ($2) into $INTEGRATION_BRANCH" "$replay_tip"
+  included+=("$1 ($2)")
+  log "$1: merged"
+}
+
+apply_branch() {
+  replay "origin/$1" "$(git rev-parse "$work_branch")" || conflict_exit "$1"
+  merge_replay "$1" "$2" || true
+}
+
+own_subjects() { git log --format=%s "$1" --not upstream/main "${official_tags[@]}" | sort; }
+
+# PR branches follow upstream main and may need code newer than the tag: on a conflict, fall back to
+# $ADAPTED_PREFIX<branch>, the same PR as built last time on the previous official tag.
+apply_pr_branch() {
+  local branch="$1" label="$2" adapted="$ADAPTED_PREFIX$1" onto files missing
+  onto="$(git rev-parse "$work_branch")"
+  if replay "origin/$branch" "$onto"; then
+    merge_replay "$branch" "$label" && adapted_sources+=("$branch=origin/$branch")
+    return 0
+  fi
+  git rev-parse -q --verify "origin/$adapted" >/dev/null || conflict_exit "$branch"
+  files="$(git diff --name-only --diff-filter=U | paste -sd ' ')"
+  git rebase --abort
+  log "$branch conflicts on $base_tag ($files); trying $adapted"
+  replay "origin/$adapted" "$onto" || conflict_exit "$adapted (after $branch conflicted on: $files)"
+  missing="$(comm -13 <(own_subjects "origin/$adapted") <(own_subjects "origin/$branch"))"
+  if [[ -n "$missing" ]]; then
+    log "WARNING: commits of $branch not in $adapted, so not in this build:"
+    sed 's/^/    /' <<<"$missing" >&2
+  fi
+  merge_replay "$branch" "$label, as adapted to the previous official release" &&
+    adapted_sources+=("$branch=origin/$adapted")
+  return 0
+}
+
+# Stores each PR as built, rebased onto the tag alone: the fallback for the next official release.
+save_adapted() {
+  local entry branch source
+  for entry in "${adapted_sources[@]}"; do
+    branch="${entry%%=*}" source="${entry#*=}"
+    if replay "$source" "refs/tags/$base_tag" && [[ -n "$replay_tip" ]]; then
+      if [[ $push -eq 0 ]]; then
+        log "--no-push: $ADAPTED_PREFIX$branch would be $(git rev-parse --short "$replay_tip")"
+      elif git push -q --force origin "$replay_tip:refs/heads/$ADAPTED_PREFIX$branch"; then
+        log "$ADAPTED_PREFIX$branch: updated for $base_tag"
+      else
+        log "WARNING: could not push $ADAPTED_PREFIX$branch"
+      fi
+    else
+      in_rebase && git rebase --abort
+      log "WARNING: $branch does not replay alone on $base_tag; $ADAPTED_PREFIX$branch kept as is"
+    fi
+  done
+  if [[ $push -eq 1 ]]; then
+    for branch in "${shipped_branches[@]}"; do
+      git rev-parse -q --verify "origin/$ADAPTED_PREFIX$branch" >/dev/null || continue
+      git push -q origin --delete "$ADAPTED_PREFIX$branch" && log "$ADAPTED_PREFIX$branch: deleted (PR shipped)"
+    done
+  fi
+  git checkout -q "$work_branch"
 }
 
 for entry in $PR_BRANCHES; do
@@ -155,12 +223,13 @@ for entry in $PR_BRANCHES; do
     -q '"\(.state) \(.mergeCommit.oid // "")"' 2>/dev/null)" || die "cannot read PR #$pr state"
   read -r state merge_sha <<<"$pr_info"
   case "$state" in
-    OPEN) apply_branch "$branch" "PR #$pr" ;;
+    OPEN) apply_pr_branch "$branch" "PR #$pr" ;;
     MERGED)
       if [[ -n "$merge_sha" ]] && git merge-base --is-ancestor "$merge_sha" "refs/tags/$base_tag" 2>/dev/null; then
         log "$branch: PR #$pr merged and shipped in $base_tag, dropped"
+        shipped_branches+=("$branch")
       elif git rev-parse -q --verify "origin/$branch" >/dev/null; then
-        apply_branch "$branch" "PR #$pr, merged after $base_tag"
+        apply_pr_branch "$branch" "PR #$pr, merged after $base_tag"
       else
         log "WARNING: PR #$pr merged after $base_tag but origin/$branch is gone; not in this build"
       fi
@@ -200,6 +269,7 @@ for item in "${included[@]}"; do notes+=$'\n'"- $item"; done
 if [[ $push -eq 0 ]]; then
   log "--no-push: $work_branch ready in $WORKTREE"
   printf '%s\n' "$notes" >&2
+  save_adapted
   exit $EXIT_LAUNCHED
 fi
 
@@ -208,6 +278,7 @@ git push -q --force-with-lease="$INTEGRATION_BRANCH" origin "HEAD:refs/heads/$IN
 git tag -f "v$version" HEAD
 git tag -a -f "perso-v$version" -m "$notes"
 git push -q origin "refs/tags/v$version" "refs/tags/perso-v$version"
+save_adapted
 log "pushed $INTEGRATION_BRANCH and perso-v$version; build: https://github.com/$FORK_REPO/actions/workflows/fork-perso-windows-build.yml"
 log "release (when green): https://github.com/$FORK_REPO/releases/tag/v$version"
 echo "$version"
