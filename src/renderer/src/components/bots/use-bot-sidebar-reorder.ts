@@ -11,15 +11,18 @@ import { readBotHostState } from '@/lib/bot-catalog-snapshot'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { botErrorMessage } from './bot-presentation'
 import type { BotSidebarSelectionEntry } from './use-bot-sidebar-selection'
+import type { BotSidebarEntryDrag } from './BotSidebarEntry'
 
 /** Drag-reorder controller for the Bots sidebar's single root bucket. */
 export function useBotSidebarReorder(
   entries: readonly BotSidebarSelectionEntry[],
-  listRef: React.RefObject<HTMLDivElement | null>
+  listRef: React.RefObject<HTMLDivElement | null>,
+  /** Only these rows drag, e.g. top-level bots without their nested helpers; defaults to every entry. */
+  idsByBucket?: ReadonlyMap<string, string[]>
 ) {
   const botIdsByBucket = useMemo(
-    () => new Map([[ROOT_PROJECT_GROUP_HEADER_BUCKET, entries.map(({ id }) => id)]]),
-    [entries]
+    () => idsByBucket ?? new Map([[ROOT_PROJECT_GROUP_HEADER_BUCKET, entries.map(({ id }) => id)]]),
+    [entries, idsByBucket]
   )
   const dragItemById = useMemo(
     () =>
@@ -56,10 +59,31 @@ export function useBotSidebarReorder(
     },
     [entries]
   )
-  return useFloatingProjectGroupHeaderDrag({
+  const drag = useFloatingProjectGroupHeaderDrag({
     sidebarProjectGroupHeaderIdsByBucket: botIdsByBucket,
     projectGroupById: dragItemById,
     onCommitProjectGroupTabOrder: commitOrder,
     getScrollContainer: () => listRef.current
   })
+  const indexById = useMemo(
+    () =>
+      new Map(
+        (botIdsByBucket.get(ROOT_PROJECT_GROUP_HEADER_BUCKET) ?? []).map((id, index) => [id, index])
+      ),
+    [botIdsByBucket]
+  )
+  /** A row outside the dragged ids (a nested helper) takes no handle. */
+  const entryDrag = (id: string): BotSidebarEntryDrag | undefined => {
+    const index = indexById.get(id)
+    return index === undefined
+      ? undefined
+      : {
+          index,
+          dragging: drag.state.draggingGroupId === id,
+          settling: drag.state.draggingGroupId !== null,
+          offset: drag.state.previewOffsetsById?.get(id) ?? 0,
+          onPointerDown: (event) => drag.onHandlePointerDown(event, id)
+        }
+  }
+  return { ...drag, entryDrag }
 }
