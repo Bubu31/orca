@@ -196,7 +196,7 @@ export function SidebarBotsSectionContent({
   const factById = new Map(savedFacts.map((fact) => [botSidebarEntryKey(fact.bot), fact]))
   const facts = entries.flatMap((entry) => factById.get(entry.id) ?? [])
   // Bots reorder through the project-group header drag: one root bucket, each bot's order saved on its host.
-  const drag = useBotSidebarReorder(entries, listRef, draggable, nested.botIdsByBucket)
+  const drag = useBotSidebarReorder(entries, listRef, draggable, nested.botIdsByBucket, windowDrag)
 
   const listShown = !collapsed && entries.length > 0
   const onlyBot = windowScoped && savedEntries.length === 1 && unresolvedClaims.length === 0
@@ -341,10 +341,7 @@ export function SidebarBotsSectionContent({
                     previewId={keyboardPreview?.botEntryKey}
                     renderEntry={(entry, _index, fallback, previewRef) => {
                       const rowRef = focusRequest?.refFor(entry.id) ?? previewRef
-                      const entryDrag =
-                        draggable || (windowDrag && entry.kind === 'bot')
-                          ? drag.entryDrag(entry.id)
-                          : undefined
+                      const entryDrag = drag.entryDrag(entry)
                       const rename = {
                         beginRename: pendingRenameKey === entry.id,
                         onBeginRenameConsumed: () =>
@@ -381,19 +378,18 @@ export function SidebarBotsSectionContent({
                         ...rename,
                         selection: selectionForEntry(entry)
                       }
-                      const placed = (row: React.ReactNode): React.ReactNode => (
+                      const loading = { fallback, recoveryEnabled }
+                      let row: React.ReactNode = fallback
+                      if (EagerEntry) {
+                        row = <EagerEntry {...props} />
+                      } else if (recoveryEnabled || BotEntry.isLoaded()) {
+                        row = <BotEntry.WithFallback {...loading} {...props} />
+                      }
+                      return (
                         <BotSidebarPlacedEntry id={entry.id} nesting={nested}>
                           {row}
                         </BotSidebarPlacedEntry>
                       )
-                      if (EagerEntry) {
-                        return placed(<EagerEntry {...props} />)
-                      }
-                      if (!recoveryEnabled && !BotEntry.isLoaded()) {
-                        return placed(fallback)
-                      }
-                      const loading = { fallback, recoveryEnabled }
-                      return placed(<BotEntry.WithFallback {...loading} {...props} />)
                     }}
                   />
                 ) : null}
