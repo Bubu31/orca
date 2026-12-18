@@ -21,15 +21,17 @@ import {
   poppedOutBotEntryKeys
 } from './bot-sidebar-entry-keys'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
-import { BotSidebarDragFrame, type BotSidebarEntryDrag } from './BotSidebarDragFrame'
+import { BotSidebarDragFrame } from './BotSidebarDragFrame'
 import { BotGroupRow } from './BotGroupRow'
+import { BotSidebarPlacedEntry } from './BotSidebarPlacedEntry'
+import { useBotSidebarPlacedRows } from './use-bot-sidebar-nesting'
 import { SharedBotRequestRows } from './sharing/SharedBotRequestRows'
 import { useSharedBotRequests } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { useBotGroupDelete } from './use-bot-group-delete'
 import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
 import { BotSidebarSectionHeader } from './BotSidebarSectionHeader'
 import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { useBotHomeWorkers, useBotSidebarArrangement } from './use-bot-sidebar-arrangement'
+import { useBotHomeWorkers } from './use-bot-sidebar-arrangement'
 
 import { LazyBotGroupMembersDialog, LazyBotCreationDialog } from './lazy-bot-dialogs'
 import { useBotPreviewFacts } from './BotCollapsedPreview'
@@ -141,14 +143,17 @@ export function SidebarBotsSectionContent({
       asleepIds.add(key)
     }
   }
-  const entries = useBotSidebarArrangement(
+  const { arranged, nested } = useBotSidebarPlacedRows({
     savedEntries,
-    homeWorkers,
+    savedHomeWorkers: homeWorkers,
     asleepIds,
     sortSignals,
     poppedOutEntryKeys,
-    { ignoreFilters: tabScoped }
-  )
+    activeWorkspaceId: botWorkspaceId,
+    homeWorkersByHostIdentity,
+    tabScoped
+  })
+  const entries = nested.entries
   const selectionForEntry = useBotSidebarSelection({
     entries,
     activeWorkspaceId: botWorkspaceId,
@@ -191,7 +196,7 @@ export function SidebarBotsSectionContent({
   const factById = new Map(savedFacts.map((fact) => [botSidebarEntryKey(fact.bot), fact]))
   const facts = entries.flatMap((entry) => factById.get(entry.id) ?? [])
   // Bots reorder through the project-group header drag: one root bucket, each bot's order saved on its host.
-  const drag = useBotSidebarReorder(entries, listRef, draggable)
+  const drag = useBotSidebarReorder(entries, listRef, draggable, nested.botIdsByBucket, windowDrag)
 
   const listShown = !collapsed && entries.length > 0
   const onlyBot = windowScoped && savedEntries.length === 1 && unresolvedClaims.length === 0
@@ -294,7 +299,8 @@ export function SidebarBotsSectionContent({
         search={search}
         fillHeight={windowScoped}
         panel={{
-          entries,
+          // Bots hidden or folded under a main bot stay findable.
+          entries: arranged,
           allEntries: savedEntries,
           bots,
           onRenameEntry: handleRenameEntry,
@@ -333,18 +339,9 @@ export function SidebarBotsSectionContent({
                     draggingId={drag.state.draggingGroupId}
                     revealId={revealId}
                     previewId={keyboardPreview?.botEntryKey}
-                    renderEntry={(entry, index, fallback, previewRef) => {
+                    renderEntry={(entry, _index, fallback, previewRef) => {
                       const rowRef = focusRequest?.refFor(entry.id) ?? previewRef
-                      const entryDrag: BotSidebarEntryDrag | undefined =
-                        draggable || (windowDrag && entry.kind === 'bot')
-                          ? {
-                              index,
-                              dragging: drag.state.draggingGroupId === entry.id,
-                              settling: drag.state.draggingGroupId !== null,
-                              offset: drag.offsets?.get(entry.id) ?? 0,
-                              onPointerDown: (event) => drag.onHandlePointerDown(event, entry.id)
-                            }
-                          : undefined
+                      const entryDrag = drag.entryDrag(entry)
                       const rename = {
                         beginRename: pendingRenameKey === entry.id,
                         onBeginRenameConsumed: () =>
@@ -381,14 +378,18 @@ export function SidebarBotsSectionContent({
                         ...rename,
                         selection: selectionForEntry(entry)
                       }
-                      if (EagerEntry) {
-                        return <EagerEntry {...props} />
-                      }
-                      if (!recoveryEnabled && !BotEntry.isLoaded()) {
-                        return fallback
-                      }
                       const loading = { fallback, recoveryEnabled }
-                      return <BotEntry.WithFallback {...loading} {...props} />
+                      let row: React.ReactNode = fallback
+                      if (EagerEntry) {
+                        row = <EagerEntry {...props} />
+                      } else if (recoveryEnabled || BotEntry.isLoaded()) {
+                        row = <BotEntry.WithFallback {...loading} {...props} />
+                      }
+                      return (
+                        <BotSidebarPlacedEntry id={entry.id} nesting={nested}>
+                          {row}
+                        </BotSidebarPlacedEntry>
+                      )
                     }}
                   />
                 ) : null}
