@@ -20,7 +20,7 @@ Usage: scripts/perso-update.sh [--force] [--official] [--no-push] [--skip-checks
   --tag vX.Y.Z   base on this official tag instead of the latest release
 
 Exit codes: 0 build launched, 10 nothing to do, 20 unresolved conflict, 30 checks failed, 1 other error.
-Env: PERSO_WORKTREE (default ~/orca-perso), PERSO_PR_BRANCHES, PERSO_FORK_BRANCHES, PERSO_ADAPTED_PREFIX.
+Env: PERSO_WORKTREE (default ~/orca-perso), PERSO_PR_BRANCHES ("branch:pr[:keep] ..."), PERSO_FORK_BRANCHES, PERSO_ADAPTED_PREFIX.
 EOF
 }
 
@@ -37,8 +37,9 @@ FORK_REPO=Bubu31/orca
 UPSTREAM_REPO=stablyai/orca
 INTEGRATION_BRANCH=mathieu/integration
 WORKTREE="${PERSO_WORKTREE:-$HOME/orca-perso}"
-# <branch>:<upstream PR number>; a PR merged into the base tag is dropped, a closed one is skipped.
-PR_BRANCHES="${PERSO_PR_BRANCHES:-feat/bot-groups-hide:59565 feat/bot-dashboard:59758}"
+# <branch>:<upstream PR number>[:keep]; a PR merged into the base tag is dropped, a closed one is skipped
+# unless marked keep: then its perso/ copy is replayed and kept up to date.
+PR_BRANCHES="${PERSO_PR_BRANCHES:-feat/bot-groups-hide:59565:keep feat/bot-dashboard:59758}"
 FORK_BRANCHES="${PERSO_FORK_BRANCHES:-fork/bot-chat-close}"
 BUILD_BRANCH=fork/perso-build
 CHANNEL_BRANCH=fork/perso-update-channel
@@ -190,6 +191,19 @@ apply_pr_branch() {
   return 0
 }
 
+# A closed PR marked keep: its branch is no longer updated, so build from its perso/ copy.
+apply_kept_branch() {
+  local branch="$1" label="$2" adapted="$ADAPTED_PREFIX$1"
+  if ! git rev-parse -q --verify "origin/$adapted" >/dev/null; then
+    log "WARNING: $label is closed and kept but origin/$adapted is missing; trying origin/$branch"
+    apply_pr_branch "$branch" "$label"
+    return 0
+  fi
+  replay "origin/$adapted" "$(git rev-parse "$work_branch")" || conflict_exit "$adapted ($label)"
+  merge_replay "$branch" "$label, closed, kept from $adapted" && adapted_sources+=("$branch=origin/$adapted")
+  return 0
+}
+
 # Stores each PR as built, rebased onto the tag alone: the fallback for the next official release.
 save_adapted() {
   local entry branch source
@@ -218,7 +232,7 @@ save_adapted() {
 }
 
 for entry in $PR_BRANCHES; do
-  branch="${entry%%:*}" pr="${entry##*:}"
+  IFS=: read -r branch pr keep <<<"$entry"
   pr_info="$(gh pr view "$pr" --repo "$UPSTREAM_REPO" --json state,mergeCommit \
     -q '"\(.state) \(.mergeCommit.oid // "")"' 2>/dev/null)" || die "cannot read PR #$pr state"
   read -r state merge_sha <<<"$pr_info"
@@ -232,6 +246,13 @@ for entry in $PR_BRANCHES; do
         apply_pr_branch "$branch" "PR #$pr, merged after $base_tag"
       else
         log "WARNING: PR #$pr merged after $base_tag but origin/$branch is gone; not in this build"
+      fi
+      ;;
+    CLOSED)
+      if [[ "$keep" == keep ]]; then
+        apply_kept_branch "$branch" "PR #$pr"
+      else
+        log "WARNING: PR #$pr is closed, skipped"
       fi
       ;;
     *) log "WARNING: PR #$pr is $state, skipped" ;;
