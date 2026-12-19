@@ -1,0 +1,124 @@
+name: Fork Perso Windows Build (unsigned)
+
+# Fork-only (Bubu31/orca): builds the personal Windows installer from a `perso-v<version>` tag and
+# publishes release `v<version>` with latest.yml, which the perso build's auto-update reads.
+# Pushed by scripts/perso-update.sh; see scripts/perso-update.md.
+
+on:
+  push:
+    tags:
+      - 'perso-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-perso-windows-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-win:
+    if: github.repository == 'Bubu31/orca'
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+      ORCA_WIN_PERSO: '1'
+    steps:
+      - name: Resolve the perso version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#perso-v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-perso\.[0-9]+$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME must be perso-v<x.y.z>-perso.<n>."
+            exit 1
+          fi
+          echo "ORCA_LOCAL_BUILD_VERSION=$version" >>"$GITHUB_ENV"
+          echo "RELEASE_TAG=v$version" >>"$GITHUB_ENV"
+
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Read build notes from the tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch -q origin "+refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" >"$RUNNER_TEMP/notes.md"
+          printf '\nCommit: %s. Unsigned personal build, not an official Orca release.\n' "$GITHUB_SHA" >>"$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 15
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Build app
+        shell: bash
+        run: pnpm build:release
+
+      - name: Package Windows installer (unsigned, no publish)
+        shell: pwsh
+        run: |
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        env:
+          ORCA_BUILD_COMMIT: ${{ github.sha }}
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+
+      # Auto-update needs the manifest at this version and an app-update.yml without publisherName.
+      - name: Verify update artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for required in orca-windows-setup.exe orca-windows-setup.exe.blockmap latest.yml; do
+            [[ -s "dist/$required" ]] || { echo "::error::Missing dist/$required"; exit 1; }
+          done
+          cat dist/latest.yml
+          grep -qx "version: $ORCA_LOCAL_BUILD_VERSION" dist/latest.yml || { echo "::error::latest.yml version mismatch"; exit 1; }
+          cat dist/win-unpacked/resources/app-update.yml
+          # A --official final build (no ORCA_WIN_PERSO support) keeps publisherName to verify signed official updates.
+          if grep -q ORCA_WIN_PERSO config/electron-builder.config.cjs && grep -q publisherName dist/win-unpacked/resources/app-update.yml; then
+            echo "::error::app-update.yml pins publisherName; unsigned updates would be rejected."
+            exit 1
+          fi
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release delete "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
+          gh release create "$RELEASE_TAG" \
+            dist/orca-windows-setup.exe dist/orca-windows-setup.exe.blockmap dist/latest.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --prerelease \
+            --title "Orca $ORCA_LOCAL_BUILD_VERSION (personal unsigned build)" \
+            --notes-file "$RUNNER_TEMP/notes.md"
