@@ -39,7 +39,7 @@ INTEGRATION_BRANCH=mathieu/integration
 WORKTREE="${PERSO_WORKTREE:-$HOME/orca-perso}"
 # <branch>:<upstream PR number>[:keep]; a PR merged into the base tag is dropped, a closed one is skipped
 # unless marked keep: then its perso/ copy is replayed and kept up to date.
-PR_BRANCHES="${PERSO_PR_BRANCHES:-feat/bot-groups-hide:59565:keep feat/bot-dashboard:59758}"
+PR_BRANCHES="${PERSO_PR_BRANCHES:-feat/bot-dashboard:59758}"
 FORK_BRANCHES="${PERSO_FORK_BRANCHES:-fork/bot-chat-close}"
 BUILD_BRANCH=fork/perso-build
 CHANNEL_BRANCH=fork/perso-update-channel
