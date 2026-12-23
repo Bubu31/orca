@@ -72,7 +72,7 @@ it('closes a side chat but never the Home Chat or the asking chat', async () => 
     expect(close).not.toHaveBeenCalled()
     expect(await send(SIDE, HOME)).toMatchObject({ ok: true, result: { closed: true } })
     expect(close).toHaveBeenCalledTimes(1)
-    expect(close).toHaveBeenCalledWith(SIDE, { runtime })
+    expect(close).toHaveBeenCalledWith(SIDE, { evictedBy: 'tab-close', runtime })
   } finally {
     setStructuredAgentSessionHost(null)
     db.close()
