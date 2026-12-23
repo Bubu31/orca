@@ -47,7 +47,10 @@ export const BOT_CHATS_CLOSE_METHOD = defineMethod({
         'That is the chat you are running in; nothing was closed. Your owner can close its tab.'
       )
     }
-    const outcome = await closeStructuredAgentSessionChild(chat.sessionId, { runtime })
+    const outcome = await closeStructuredAgentSessionChild(chat.sessionId, {
+      evictedBy: 'tab-close',
+      runtime
+    })
     return {
       bot: bot.name,
       chatId,
