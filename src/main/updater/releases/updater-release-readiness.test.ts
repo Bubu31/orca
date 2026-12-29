@@ -25,7 +25,7 @@ vi.mock('../../network/http-client', () => ({
 const ORIGINAL_PLATFORM = process.platform
 const ORIGINAL_ARCH = process.arch
 const ORIGINAL_RESOURCES_PATH = process.resourcesPath
-const RELEASES = 'https://github.com/stablyai/orca/releases'
+const RELEASES = 'https://github.com/Bubu31/orca/releases'
 
 const tempDirs: string[] = []
 
