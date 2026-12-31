@@ -44,6 +44,7 @@ export type BackendDocumentWindowKind =
   | 'workspace'
   | 'tab'
   | 'dashboard'
+  | 'botDashboard'
   | 'space'
 export type BackendDocumentAdmission = {
   type: 'client'
