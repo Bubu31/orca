@@ -18,15 +18,19 @@ function isBackendDocumentMethod(method: string): boolean {
   )
 }
 
+function isDashboardKind(kind: BackendDocumentBinding['kind']): boolean {
+  return kind === 'dashboard' || kind === 'botDashboard'
+}
+
 export function isValidDocumentIdentity(
   doc: Pick<BackendDocumentBinding, 'role' | 'kind' | 'trust'>
 ): boolean {
   if (doc.trust === 'full') {
-    return doc.role === 'main' && doc.kind !== 'space' && doc.kind !== 'dashboard'
+    return doc.role === 'main' && doc.kind !== 'space' && !isDashboardKind(doc.kind)
   }
   return (
     (doc.role === 'space' && doc.kind === 'space') ||
-    (doc.role === 'popout' && doc.kind === 'dashboard')
+    (doc.role === 'popout' && isDashboardKind(doc.kind))
   )
 }
 
