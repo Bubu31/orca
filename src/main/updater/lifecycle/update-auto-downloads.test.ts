@@ -32,7 +32,7 @@ type Token = { cancelled?: boolean } | undefined
 type Impl = (t?: Token) => Promise<string[]>
 type Opts = Parameters<ReturnType<typeof createUpdaterCollaborators>['settings']['connect']>[0]
 type Out = (t: O['trigger'], r: O['result'], w: O['reason']) => O
-const u0 = 'https://github.com/stablyai/orca/releases/tag/v1.6.0'
+const u0 = 'https://github.com/Bubu31/orca/releases/tag/v1.6.0'
 const rel = { title: 'Orca 1.6.0', description: 'Improvements', releaseNotesUrl: u0 }
 const CL: ChangelogData = { release: rel, releasesBehind: 1 }
 const [MIB, bg] = [1024 * 1024, { eligible: true, backgroundCheck: true }]
