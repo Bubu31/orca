@@ -1,11 +1,11 @@
 import { createRequire } from 'node:module'
-import { AUTO_UPDATE_CHECK_INTERVAL_MS } from '#shared/updater/automatic-update-mode'
 import type { AppUpdateOutcome } from '#shared/telemetry/schemas/telemetry-app-event-schemas'
 import type { UpdateStatus } from '../../../shared/updater/update-status-types'
 import type { ElectronAutoUpdater } from '../electron-updater-loader'
 import type { UpdateCheckVariant } from './updater-types'
 
-export { AUTO_UPDATE_CHECK_INTERVAL_MS }
+// Fork perso channel: daily perso builds should arrive within hours.
+export const AUTO_UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
 export const AUTO_UPDATE_RETRY_INTERVAL_MS = 60 * 60 * 1000
 export const MAX_AUTO_DOWNLOAD_ATTEMPTS = 2
 export const AUTO_DOWNLOAD_STALL_TIMEOUT_MS = 5 * 60 * 1000
