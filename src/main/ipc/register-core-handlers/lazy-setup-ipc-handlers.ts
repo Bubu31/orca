@@ -172,6 +172,6 @@ export function registerLazyDashboardHandlers(
   })
   registerLazyIpcHandleGroup(BOT_DASHBOARD_POPOUT_IPC_CHANNELS, async (ipc) => {
     const { registerBotDashboardPopoutHandlers } = await import('../dashboard/bot-dashboard-popout')
-    registerBotDashboardPopoutHandlers(store, keybindings, ipc)
+    registerBotDashboardPopoutHandlers(nativeSettings, keybindings, ipc)
   })
 }

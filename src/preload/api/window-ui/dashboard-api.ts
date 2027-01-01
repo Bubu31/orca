@@ -27,6 +27,8 @@ export type DashboardApi = {
   /** From the pop-out: back to the in-window sheet. */
   reattachBotPopout: () => Promise<void>
   onOpenBotDashboard: (callback: () => void) => () => void
+  /** The pop-out closed by the user: save the board's mode as in-window. */
+  onDockBotDashboard: (callback: () => void) => () => void
   publishBotSnapshot: (snapshot: BotBoardSnapshot) => Promise<void>
   getBotPopoutOpen: () => Promise<boolean>
   onBotPopoutOpenChanged: (callback: (open: boolean) => void) => () => void

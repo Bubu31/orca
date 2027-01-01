@@ -1,7 +1,6 @@
 import { app, ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
-import type { Store } from '../../persistence/loading-store/store'
-import { createStoreNativeSettingsProjection } from '../../core-desktop/native-settings-projection'
+import type { NativeSettingsProjection } from '../../core-desktop/native-settings-projection'
 import type { KeybindingService } from '../../keybindings/keybinding-service'
 import {
   admitBotBoardOpenArgs,
@@ -30,11 +29,10 @@ let lastSnapshot: BotBoardSnapshot | null = null
 
 /** The Bots board pop-out: the Agent Dashboard's relay, with the bot board's own snapshot. */
 export function registerBotDashboardPopoutHandlers(
-  store: Store,
-  keybindings?: KeybindingService,
+  nativeSettings: NativeSettingsProjection,
+  keybindings: () => KeybindingService | undefined,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
-  const nativeSettings = createStoreNativeSettingsProjection(store)
   if (ipc === ipcMain) {
     for (const channel of BOT_DASHBOARD_POPOUT_IPC_CHANNELS) {
       ipcMain.removeHandler(channel)
@@ -54,9 +52,9 @@ export function registerBotDashboardPopoutHandlers(
     createOrFocusDashboardPopout(
       nativeSettings,
       {
-        getKeybindings: () => keybindings?.getOverrides(),
+        getKeybindings: () => keybindings()?.getOverrides(),
         // Closing the pop-out docks the board again: the next open is the in-window sheet.
-        onUserClose: () => dockBotBoard(store)
+        onUserClose: () => dockBotBoard(nativeSettings)
       },
       'bots'
     )
@@ -103,7 +101,7 @@ export function registerBotDashboardPopoutHandlers(
     if (!senderIs(event.sender, 'botDashboard')) {
       return
     }
-    dockBotBoard(store)
+    dockBotBoard(nativeSettings)
     closeDashboardPopout('bots')
     const main = mainWindow()
     if (!main) {
@@ -130,10 +128,10 @@ export function registerBotDashboardPopoutHandlers(
   })
 }
 
-/** The board's remembered mode back to in-window; every window hears the setting change. */
-function dockBotBoard(store: Store): void {
-  if (store.getSettings().botDashboardMode !== 'in-window') {
-    store.updateSettings({ botDashboardMode: 'in-window' }, { notifyListeners: true })
+/** The board's remembered mode back to in-window; main's native code cannot write settings, so the main renderer saves it. */
+function dockBotBoard(nativeSettings: NativeSettingsProjection): void {
+  if (nativeSettings.getSettings().botDashboardMode !== 'in-window') {
+    sendToMainWindow('ui:dockBotDashboard')
   }
 }
 

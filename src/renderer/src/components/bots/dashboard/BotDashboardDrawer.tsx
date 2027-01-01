@@ -173,6 +173,13 @@ function openSheetDockedFromPopout(): void {
 /** Return to main window: the pop-out closed and docked the board, so the sheet opens here. */
 function useOpenSheetFromPopout(): void {
   useEffect(() => window.api.dashboard.onOpenBotDashboard?.(openSheetDockedFromPopout), [])
+  useEffect(
+    () =>
+      window.api.dashboard.onDockBotDashboard?.(
+        () => void appStoreActions.updateSettings({ botDashboardMode: 'in-window' })
+      ),
+    []
+  )
 }
 
 /** A card clicked in the pop-out opens its bot here, as a click on its sidebar row does. */

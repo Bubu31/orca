@@ -56,6 +56,8 @@ export const dashboardApi = {
   reattachBotPopout: (): Promise<void> => ipcRenderer.invoke('botDashboardPopout:reattach'),
   onOpenBotDashboard: (callback: () => void): (() => void) =>
     onChannel('ui:openBotDashboard', () => callback()),
+  onDockBotDashboard: (callback: () => void): (() => void) =>
+    onChannel('ui:dockBotDashboard', () => callback()),
   publishBotSnapshot: (snapshot: BotBoardSnapshot): Promise<void> =>
     ipcRenderer.invoke('botDashboard:publishSnapshot', snapshot),
   getBotPopoutOpen: (): Promise<boolean> => ipcRenderer.invoke('botDashboard:getPopoutOpen'),
