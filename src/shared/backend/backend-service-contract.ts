@@ -33,7 +33,7 @@ export {
 /** Main reports the renderer page a port serves; the document never names itself. */
 const BackendDocumentRoleSchema = lazyZodSchema(() => z.enum(['main', 'space', 'popout']))
 const BackendDocumentWindowKindSchema = lazyZodSchema(() =>
-  z.enum(['main', 'project', 'bot', 'workspace', 'tab', 'dashboard', 'space'])
+  z.enum(['main', 'project', 'bot', 'workspace', 'tab', 'dashboard', 'botDashboard', 'space'])
 )
 /** Main's private admission of one document port, bound to the backend incarnation it was minted for. */
 export const BackendDocumentAdmissionSchema = lazyZodSchema(() =>

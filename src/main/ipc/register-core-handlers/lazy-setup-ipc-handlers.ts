@@ -97,6 +97,16 @@ export function registerLazyShellHandlers(
   }
 }
 
+export const BOT_DASHBOARD_POPOUT_IPC_CHANNELS = [
+  'botDashboardPopout:open',
+  'botDashboardPopout:close',
+  'botDashboardPopout:reattach',
+  'botDashboard:publishSnapshot',
+  'botDashboard:requestSnapshot',
+  'botDashboard:getPopoutOpen',
+  'botDashboardPopout:openBot'
+] as const
+
 export function registerLazySetupIpcHandlers(
   store: Store,
   codexAccounts: CodexAccountService,
@@ -159,5 +169,9 @@ export function registerLazyDashboardHandlers(
   registerLazyIpcHandleGroup(DASHBOARD_POPOUT_IPC_CHANNELS, async (ipc) => {
     const { registerDashboardPopoutHandlers } = await import('../dashboard/dashboard-popout')
     registerDashboardPopoutHandlers(nativeSettings, keybindings, ipc)
+  })
+  registerLazyIpcHandleGroup(BOT_DASHBOARD_POPOUT_IPC_CHANNELS, async (ipc) => {
+    const { registerBotDashboardPopoutHandlers } = await import('../dashboard/bot-dashboard-popout')
+    registerBotDashboardPopoutHandlers(nativeSettings, keybindings, ipc)
   })
 }
