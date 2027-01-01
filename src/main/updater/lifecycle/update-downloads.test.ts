@@ -90,6 +90,10 @@ const originalPlatform = process.platform
 let updater: UpdaterSetup
 
 const releaseUrl = (version: string): string =>
+  `https://github.com/Bubu31/orca/releases/download/v${version}`
+
+// Builds picked by hand still come from the official repo.
+const pinnedUrl = (version: string): string =>
   `https://github.com/stablyai/orca/releases/download/v${version}`
 
 // electron-updater's own text for a missing file; it carries no error code.
@@ -175,7 +179,7 @@ it('does not swap a missing pinned build for the default release', async () => {
   updater.downloadUpdate()
   await flushAsync()
 
-  expect(downloadUrls).toEqual(Array(3).fill(releaseUrl('1.4.400')))
+  expect(downloadUrls).toEqual(Array(3).fill(pinnedUrl('1.4.400')))
 })
 
 it('keeps retrying the offered download directly after a network error', async () => {
@@ -244,8 +248,8 @@ it('handles repo-managed Linux offers, pinned retries after errors, and stale ch
   await check({ channel: 'stable', targetTag: 'v1.4.400' })
   expectManual('1.4.400')
   await dl()
-  const u325 = releaseUrl('1.4.325')
-  expect(downloadUrls).toEqual([u325, u325, releaseUrl('1.4.400')])
+  const u325 = pinnedUrl('1.4.325')
+  expect(downloadUrls).toEqual([u325, u325, pinnedUrl('1.4.400')])
   expect(st()).toMatchObject({ state: 'downloading', version: '1.4.400' })
 })
 
